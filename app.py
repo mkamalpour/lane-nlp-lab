@@ -246,8 +246,7 @@ def lane_fn(state, variant, backbone, epochs, batch_size, lr, weight_fn, sim_sou
             if noise else "Training labels: original dataset labels.\n"
         )
         yield log, *unchanged
-        sim = similarity(state, variant == "lane" and sim_source == "centroid")
-        for event, value in L.train_lane(cfg, data, noisy, sim):
+        for event, value in L.train_lane(cfg, data, noisy):
             if event == "log":
                 log += value + "\n"
                 yield log, *unchanged
@@ -301,9 +300,7 @@ def ablation_fn(state, presets, rates, seeds, backbone, epochs, batch_size, lr, 
         kind, gamma, tau = noise_settings(state)
         log = f"{len(presets) * len(rates) * len(seeds)} runs queued · noise: {kind}\n"
         yield log, *unchanged
-        sim = similarity(state, (any(rates) and Nz.needs_similarity(kind, data["mode"])) or any(
-            PRESETS[name].get("sim_source") == "centroid" for name in presets
-        ))
+        sim = similarity(state, any(rates) and Nz.needs_similarity(kind, data["mode"]))
         for message, results in run_comparison(
             data, presets, rates, seeds, kind, gamma, tau, sim=sim,
             backbone=backbone, epochs=integer(epochs, "Epochs", 1),
@@ -527,9 +524,9 @@ def build_ui(allow_local_paths=True):
                     f5 = gr.File(label="Comparison results CSV", interactive=False)
                 with gr.Accordion("Published benchmarks", open=True):
                     gr.Markdown(
-                        "Load SST-5 or GoEmotions to see published baselines. A matching comparison run "
-                        "adds local means and the gap in percentage points. Local settings can differ from "
-                        f"the published protocol. [Read the paper]({PAPER_URL})"
+                        "Load SST-5 or GoEmotions to see published reference scores. Local means and "
+                        "differences are descriptive. Backbone, split limits, augmentation, and other "
+                        f"settings affect the comparison. [Read the paper]({PAPER_URL})"
                     )
                     references = table("Published and local results")
 

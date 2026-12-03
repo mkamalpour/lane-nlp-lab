@@ -45,9 +45,7 @@ def run_comparison(data, presets, rates, seeds, kind, gamma, tau, sim=None, **cf
     seeds = parse_seeds(",".join(map(str, seeds)))
     tr = data["train"]
     texts, labels, classes = tr.text.tolist(), tr.label.values, data["n_classes"]
-    uses_centroid = any(PRESETS[name].get("sim_source", cfg_fields.get("sim_source")) == "centroid"
-                        for name in presets)
-    if sim is None and (uses_centroid or (any(rates) and noise.needs_similarity(kind, data["mode"]))):
+    if sim is None and any(rates) and noise.needs_similarity(kind, data["mode"]):
         sim = noise.class_similarity(texts, labels, classes)
     configs = {name: lane.LaneConfig(**(cfg_fields | PRESETS[name])) for name in presets}
     for config in configs.values():
@@ -60,7 +58,7 @@ def run_comparison(data, presets, rates, seeds, kind, gamma, tau, sim=None, **cf
             for name, cfg in configs.items():
                 cfg.seed = seed
                 context = f"{name} · noise {rate:.0%} · seed {seed}"
-                for event, payload in lane.train_lane(cfg, data, noisy, sim):
+                for event, payload in lane.train_lane(cfg, data, noisy):
                     if event == "log":
                         yield f"{context} · {payload}", None
                     else:

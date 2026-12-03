@@ -110,8 +110,9 @@ class HFEncoder(nn.Module):
     def __init__(self, name, max_len=64):
         super().__init__()
         from transformers import AutoModel, AutoTokenizer
-        self.tok = AutoTokenizer.from_pretrained(name)
-        self.model = AutoModel.from_pretrained(name)
+        model_id = "google-bert/bert-base-uncased" if name == "bert-base-uncased" else name
+        self.tok = AutoTokenizer.from_pretrained(model_id)
+        self.model = AutoModel.from_pretrained(model_id)
         self.max_len = max_len
         self.out_dim = self.model.config.hidden_size
 
@@ -227,7 +228,7 @@ def scores(y, p, labels):
 
 
 # ------------------------------------------------------------------ training
-def train_lane(cfg, data, y_noisy, sim=None):
+def train_lane(cfg, data, y_noisy):
     """Generator: yields ('log', text) per epoch, then ('done', result_dict)."""
     t0 = time.time()
     validate_config(cfg)
@@ -254,9 +255,10 @@ def train_lane(cfg, data, y_noisy, sim=None):
     use_lm = cfg.variant in ("lane", "lane_alm")
     use_w = cfg.variant in ("lane", "lane_sim")
     drop = cfg.variant == "aum_drop"
-    if use_lm and cfg.sim_source == "centroid" and sim is None:
+    Wst = None
+    if use_lm and cfg.sim_source == "centroid":
         from .noise import class_similarity
-        sim = class_similarity(X, y_clean, K)
+        Wst = static_w(class_similarity(X, y, K), K, cfg.w_min).to(dev)
 
     vocab = build_vocab(X) if cfg.backbone == "bow" else None
     net = make_net(cfg, vocab, K, dev)
@@ -266,7 +268,6 @@ def train_lane(cfg, data, y_noisy, sim=None):
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0 if cfg.backbone == "bow" else 0.01)
     total = max(cfg.epochs * math.ceil(N / cfg.batch_size), 1)
     sched = LambdaLR(opt, lambda s: max(0.0, 1 - s / total))
-    Wst = static_w(sim, K, cfg.w_min).to(dev) if (use_lm and cfg.sim_source == "centroid") else None
 
     lm_sum, cnt = np.zeros(N), np.zeros(N)
     alive = np.ones(N, bool)
@@ -382,9 +383,9 @@ def train_lane(cfg, data, y_noisy, sim=None):
                    "seconds": time.time() - t0}
 
 
-def run_lane(cfg, data, y_noisy, sim=None):
+def run_lane(cfg, data, y_noisy):
     res = None
-    for kind, payload in train_lane(cfg, data, y_noisy, sim):
+    for kind, payload in train_lane(cfg, data, y_noisy):
         if kind == "done":
             res = payload
     return res

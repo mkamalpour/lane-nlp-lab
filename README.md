@@ -6,6 +6,8 @@ Run reproducible text classification experiments on noisy labels. This NLP assig
 
 Use Python 3.11 or 3.12. From this folder, install `requirements.txt` into your chosen environment, then start the app with `python app.py`. Open http://127.0.0.1:7860. Transformer models download weights on first use unless they are already cached.
 
+On the Windows machine set up with the Conda environment at `H:\Lane_cache\env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1` from the project root. The launcher stores model downloads and temporary files under `H:\Lane_cache`. Pass `cli` followed by the usual CLI arguments to use the same environment for command-line runs. The built-in demo with the bag-of-words backbone runs on CPU without downloading model weights.
+
 | Dataset | Input | Treatment |
 | --- | --- | --- |
 | Demo | Built in | Synthetic text for a quick CPU check |
@@ -26,7 +28,7 @@ Choose either ZIP in the app, paste its local path, or put it under `data/` at t
 
 ## Compare with the paper
 
-The project shows the authors' reported means and standard deviations from Tables 2, 3, and 7 beside local results. SST-5 uses **accuracy** and GoEmotions uses **weighted F1** for that comparison. The course exercise separately reports macro-F1. Results in the 20% and 40% paper rows use the requested shuffle rates.
+The project shows the authors' reported means and standard deviations from Tables 2, 3, and 7 beside local results. SST-5 uses **accuracy** and GoEmotions uses **weighted F1** for that comparison. The course exercise separately reports macro-F1. Results in the 20% and 40% paper rows use the requested shuffle rates. Differences from published scores are descriptive and depend on the local backbone, data limits, augmentation, and seed count. The centroid variation estimates training similarities from the labels observed after corruption.
 
 The local method implements the signed label-aware margin, per-example ALM, Gaussian reweighting, auxiliary classifier and label-aware supervised contrastive objective. It uses mean-reduced losses, a normalized projection and configurable temperature, a similarity floor, and deletion/swap augmentation. The paper used two BERT-base encoders and synonym replacement, SwitchOut, and backtranslation. Selecting BERT here retains the local choices. The simplified AUM baseline uses a zero-margin cutoff. GoEmotions uses the single-label subset from the supplied archive. The paper benchmarks ten datasets and more baselines. This app covers the two supplied archives and its listed baselines and variations.
 

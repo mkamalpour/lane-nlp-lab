@@ -42,5 +42,5 @@ def paper_comparison(data, results=None):
                          "Paper SD": benchmark[1] if benchmark else None,
                          "Local mean (%)": local, "Local SD": round(selected.std(), 2) if count > 1 else None,
                          "Local runs": count,
-                         "Gap (pp)": round(local - benchmark[0], 2) if count and benchmark else None})
+                         "Descriptive difference (pp)": round(local - benchmark[0], 2) if count and benchmark else None})
     return pd.DataFrame(rows)

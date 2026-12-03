@@ -142,7 +142,8 @@ def build_report_md(store):
     if not reference.empty:
         L += ["## Published benchmark comparison", "",
               "Local scores come from the comparison sweep. The paper averages five runs. "
-              "The gap is local minus published mean in percentage points.", "", df_to_md(reference), ""]
+              "The descriptive difference is local minus published mean in percentage points. "
+              "Interpret it in the context of the local backbone, split limits, and augmentation.", "", df_to_md(reference), ""]
     L += ["## Method and limitations", "",
           "The local implementation follows the published margin, ALM weighting and label-aware "
           "contrastive loss. It uses mean-reduced losses, a normalized projection with configurable temperature, "
