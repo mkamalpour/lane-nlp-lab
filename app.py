@@ -10,6 +10,7 @@ import pandas as pd
 
 from content import CONCEPTS, GUIDE
 from core import classic as C, data as D, lane as L, noise as Nz, report as R
+from core.assignment_report import REPORT_PATH, progress_rows
 from core.experiments import PRESETS, parse_rates, parse_seeds, run_comparison
 from core.paper import PAPER_URL, paper_comparison
 
@@ -25,6 +26,7 @@ NOISE_CHOICES = [
     ("Uniform random flip", "symmetric"),
     ("Fixed class mapping", "asymmetric"),
     ("Nearby ordinal class", "ordinal"),
+    ("Nearby emotion on the Plutchik wheel · GoEmotions", "emotion_wheel"),
     ("Similar text centroid", "centroid"),
 ]
 DEFAULT_NOISE = "paper_shuffle"
@@ -160,8 +162,15 @@ def load_data_fn(source, upload, path, max_train, max_eval, seed, text_col, labe
     preview["Label"] = preview.label.map(dict(enumerate(data["names"])))
     preview = preview[["Label", "text"]].rename(columns={"text": "Training text"})
     figure = R.keep_fig(new_state, "label_dist", R.fig_label_dist(data))
-    scope = " Single-label GoEmotions records were retained." if source == "GoEmotions (zip)" else ""
-    return new_state, f"**{source} loaded.** {data['n_classes']} classes in the label vocabulary.{scope}", summary, figure, preview
+    sizes = data["metadata"]["original_sizes"]
+    is_subset = any(len(data[split]) < size for split, size in sizes.items())
+    scope = "Subset of the supplied splits" if is_subset else "Complete eligible splits"
+    if source == D.SOURCES[0]:
+        scope = "Synthetic practice data"
+    elif source == D.SOURCES[2]:
+        scope += " (single-label examples)"
+    message = f"**{source} loaded.** {scope}. {data['n_classes']} classes in the label vocabulary."
+    return new_state, message, summary, figure, preview
 
 
 def apply_noise_fn(state, kind, rate_pct, gamma, tau, seed):
@@ -365,6 +374,11 @@ def sweep_method(kind=DEFAULT_NOISE):
     return f"Noise method for sweeps: **{kind}**."
 
 
+def assignment_progress():
+    return pd.DataFrame(progress_rows(),
+                        columns=["Dataset", "Experiment", "Data coverage", "Saved runs", "Planned runs"])
+
+
 def build_ui(allow_local_paths=True):
     theme = gr.themes.Soft(
         primary_hue="teal", secondary_hue="slate", neutral_hue="slate",
@@ -382,9 +396,48 @@ def build_ui(allow_local_paths=True):
     <p class="dataset-caption">SST-5 · GoEmotions</p>
 </header>
 """)
-        gr.Markdown("**Dataset → Training noise → Experiments → Export**")
-        with gr.Tabs(elem_id="lane-tabs"):
-            with gr.Tab("Dataset"):
+        with gr.Tabs(elem_id="lane-tabs") as tabs:
+            with gr.Tab("Assignment", id="assignment"):
+                section("Assignment workflow", "Load a dataset and work through the tabs to run baselines, compare LANE, and export your results.")
+                if allow_local_paths:
+                    with gr.Row():
+                        quick_sst = gr.Button("Load SST-5", variant="primary")
+                        quick_go = gr.Button("Load GoEmotions", variant="primary")
+                    quick_status = status("Quick starts use the complete local dataset splits.")
+                else:
+                    gr.Markdown("Open **Dataset** and upload an assignment ZIP to begin.")
+                with gr.Row():
+                    gr.Markdown(
+                        "### Run the assignment\n"
+                        "1. **Dataset** — check the split sizes. The synthetic demo is for practice.\n"
+                        "2. **Training noise** — choose the corruption method. Validation and test labels stay as supplied.\n"
+                        "3. **Classic baselines** — run the TF-IDF course exercise.\n"
+                        "4. **Comparisons** — evaluate CE, LANE and the sigmoid-weight extension on matched seeds.\n"
+                        "5. **Export** — download the current workspace’s results."
+                    )
+                    accelerator = (
+                        f"CUDA available · {L.torch.cuda.get_device_name(0)}"
+                        if L.torch.cuda.is_available()
+                        else "CPU training · CUDA is unavailable in this Python environment"
+                    )
+                    gr.Markdown(
+                        f"### Training environment\n{accelerator}\n\n"
+                        "Bag-of-words runs are useful for fast comparisons. Use BERT for the paper comparison "
+                        "and disclose any dataset caps, backbone changes, or training differences."
+                    )
+                if allow_local_paths:
+                    with gr.Row():
+                        refresh_assignment = gr.Button("Refresh saved runs", scale=0)
+                        report_path = REPORT_PATH
+                        report_download = gr.DownloadButton("Download assignment report",
+                                                           value=str(report_path) if report_path.is_file() else None,
+                                                           scale=0)
+                    assignment_table = table("Saved assignment runs", value=assignment_progress())
+                    refresh_assignment.click(
+                        lambda: (assignment_progress(), str(report_path) if report_path.is_file() else None),
+                        outputs=[assignment_table, report_download], queue=False,
+                    )
+            with gr.Tab("Dataset", id="dataset"):
                 section("Load a dataset", "Start with the synthetic demo, or select a dataset and upload its ZIP intact.")
                 with gr.Row():
                     source = gr.Dropdown(D.SOURCES, value=D.SOURCES[0], label="Dataset")
@@ -427,7 +480,8 @@ def build_ui(allow_local_paths=True):
                 with gr.Accordion("Noise method details", open=False):
                     gr.Markdown("\n".join(f"- **{name}** · {Nz.KIND_HELP[key]}" for name, key in NOISE_CHOICES))
                     with gr.Row():
-                        ngam = gr.Number(value=1.0, minimum=0, label="Ordinal distance penalty (gamma)")
+                        ngam = gr.Number(value=1.0, minimum=0, label="Distance penalty (gamma)",
+                                         info="Used by ordinal and Plutchik-wheel noise.")
                         ntau = gr.Number(value=0.05, minimum=0, label="Centroid sampling temperature (tau)")
                 with gr.Row(elem_classes=["lane-actions"]):
                     b2 = gr.Button("Apply noise", variant="primary", scale=0)
@@ -479,7 +533,11 @@ def build_ui(allow_local_paths=True):
                     with gr.Row():
                         lwf = gr.Dropdown(["gauss", "sigmoid", "linear"], value="gauss", label="Sample weight curve")
                         lss = gr.Dropdown(["learned", "centroid", "uniform"], value="learned", label="Class similarity source")
-                        lsc = gr.Dropdown(["batch", "epoch"], value="batch", label="Statistics scope")
+                        lsc = gr.Dropdown(
+                            [("Current batch", "batch"), ("Previous epoch", "epoch"),
+                             ("Training history", "historical")],
+                            value="batch", label="ALM statistics",
+                        )
                     with gr.Row():
                         laug = gr.Number(value=1, minimum=0, precision=0, label="Augmented copies")
                         ltemp = gr.Number(value=0.1, minimum=0, label="Contrastive temperature")
@@ -501,7 +559,10 @@ def build_ui(allow_local_paths=True):
             with gr.Tab("Comparisons"):
                 section("Compare baselines and project ideas", "Start with clean labels and 20% noise. Keep the backbone and seeds fixed when comparing variants.")
                 compare_noise = status(sweep_method())
-                ap = gr.CheckboxGroup(list(PRESETS), value=["CE baseline", "LANE (local adaptation)"], label="Configurations")
+                ap = gr.CheckboxGroup(
+                    list(PRESETS), value=["CE baseline", "LANE (local adaptation)", "LANE + sigmoid weights [idea]"],
+                    label="Configurations",
+                )
                 with gr.Row():
                     ar = gr.Textbox(value="0, 0.2", label="Noise rates")
                     asd = gr.Textbox(value="0, 1, 2", label="Seeds")
@@ -576,6 +637,23 @@ def build_ui(allow_local_paths=True):
             load_and_reset, [source, upload, path, mtr, mev, dseed, tcol, lcol],
             [state, st1, t1, p1, e1, *reset_outputs], **QUEUE,
         )
+        if allow_local_paths:
+            def quick_load(name):
+                result = load_and_reset(name, None, None, 0, 0, 0, "text", "label")
+                if isinstance(result[0], dict):
+                    return (
+                        *result, gr.update(selected="dataset"), name, 0, 0, 0,
+                        gr.update(visible=True, value=None), gr.update(visible=True, value=""),
+                        gr.update(visible=False), result[1],
+                    )
+                return (*result, *([gr.skip()] * 8), result[1])
+
+            quick_outputs = [
+                state, st1, t1, p1, e1, *reset_outputs, tabs, source, mtr, mev, dseed,
+                upload, path, csv_fields, quick_status,
+            ]
+            quick_sst.click(lambda: quick_load(D.SOURCES[1]), outputs=quick_outputs, **QUEUE)
+            quick_go.click(lambda: quick_load(D.SOURCES[2]), outputs=quick_outputs, **QUEUE)
         b2.click(
             apply_and_update, [state, nkind, nrate, ngam, ntau, nseed],
             [state, st2, p2, t2, *noise_state_outputs, *export_reset], **QUEUE,

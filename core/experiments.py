@@ -13,6 +13,7 @@ PRESETS = {
     "LANE + linear weights [idea]": {"variant": "lane", "weight_fn": "linear"},
     "LANE + centroid similarity [idea]": {"variant": "lane", "sim_source": "centroid"},
     "LANE + epoch-level stats [idea]": {"variant": "lane", "stat_scope": "epoch"},
+    "LANE + historical ALM statistics": {"variant": "lane", "stat_scope": "historical"},
     "LANE without contrastive loss [idea]": {"variant": "lane", "scl_weight": 0.0},
 }
 

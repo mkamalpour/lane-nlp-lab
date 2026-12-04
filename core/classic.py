@@ -1,6 +1,7 @@
 """Classic classifiers (TF-IDF features) under label noise."""
 import numpy as np
 import pandas as pd
+from scipy.stats import mode
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import MultinomialNB
@@ -24,7 +25,7 @@ DEFAULT_MODELS = ["Naive Bayes", "Logistic Regression", "Linear SVM"]
 
 
 def run_classic(data, models, rates, seeds, kind="symmetric", gamma=1.0, tau=0.05,
-                tune=True, sim=None):
+                tune=True, sim=None, logistic_solver="lbfgs", fixed_params=None):
     """Generator yielding (log_message, partial_dataframe)."""
     tr, va, te = data["train"], data["val"], data["test"]
     K = data["n_classes"]
@@ -41,6 +42,7 @@ def run_classic(data, models, rates, seeds, kind="symmetric", gamma=1.0, tau=0.0
     ytr, yva, yte = tr.label.values, va.label.values, te.label.values
     labels = np.arange(K)
     rows, confusions = [], []
+    validation_neighbors, test_neighbors = {}, {}
     if sim is None and any(rates) and needs_similarity(kind, data["mode"]):
         sim = class_similarity(tr.text.tolist(), ytr, K)
     for rate in rates:
@@ -52,18 +54,39 @@ def run_classic(data, models, rates, seeds, kind="symmetric", gamma=1.0, tau=0.0
                 make, grid = MODELS[name]
                 if name == "kNN":
                     grid = [k for k in grid if k <= len(tr)]
-                cand = grid if tune else [grid[len(grid) // 2]]
+                if fixed_params is not None and name in fixed_params:
+                    cand = [fixed_params[name]]
+                else:
+                    cand = grid if tune else [grid[len(grid) // 2]]
                 best = None
                 for h in cand:
-                    clf = make(h).fit(Xtr, yn)
-                    f1 = f1_score(yva, clf.predict(Xva), labels=labels, average="macro", zero_division=0)
+                    if name == "kNN":
+                        # The text features and neighbor order do not depend on noisy labels.
+                        if h not in validation_neighbors:
+                            clf = make(h).fit(Xtr, ytr)
+                            validation_neighbors[h] = clf.kneighbors(Xva, return_distance=False)
+                        val_pred = mode(yn[validation_neighbors[h]], axis=1, keepdims=False).mode
+                        clf = None
+                    else:
+                        clf = make(h)
+                        if name == "Logistic Regression" and logistic_solver != "lbfgs":
+                            clf.set_params(solver=logistic_solver, random_state=seed)
+                        clf.fit(Xtr, yn)
+                        val_pred = clf.predict(Xva)
+                    f1 = f1_score(yva, val_pred, labels=labels, average="macro", zero_division=0)
                     if best is None or f1 > best[0]:
                         best = (f1, h, clf)
                 val_f1, h, clf = best
-                p = clf.predict(Xte)
+                if name == "kNN":
+                    if h not in test_neighbors:
+                        test_neighbors[h] = make(h).fit(Xtr, ytr).kneighbors(Xte, return_distance=False)
+                    p = mode(yn[test_neighbors[h]], axis=1, keepdims=False).mode
+                else:
+                    p = clf.predict(Xte)
                 run = {"model": name, "rate": rate, "realised_rate": real, "seed": seed,
                        "noise": kind, "gamma": gamma, "tau": tau}
                 rows.append({**run, "param": str(h), "tuned": tune, "val_macro_f1": val_f1,
+                             "solver": logistic_solver if name == "Logistic Regression" else None,
                              "acc": accuracy_score(yte, p),
                              "macro_f1": f1_score(yte, p, labels=labels, average="macro", zero_division=0),
                              "weighted_f1": f1_score(yte, p, labels=labels, average="weighted", zero_division=0)})

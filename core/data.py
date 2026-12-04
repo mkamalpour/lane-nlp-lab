@@ -118,7 +118,7 @@ def load_data(source, path=None, max_train=None, max_eval=None, seed=0,
     elif source == "GoEmotions (zip)":
         frames = {s: _clean(_read_member(path, "simplified/", part), single_label=True)
                   for s, part in [("train", "train"), ("val", "validation"), ("test", "test")]}
-        names = GOEMO_NAMES
+        names, mode = GOEMO_NAMES, "emotion"
     elif source == "Custom CSV":
         if not path:
             raise ValueError("Upload a CSV (or give a path) with a text and a label column.")

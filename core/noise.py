@@ -3,14 +3,38 @@ import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.preprocessing import normalize
 
-KINDS = ["symmetric", "paper_shuffle", "ordinal", "centroid", "asymmetric"]
+from .data import GOEMO_NAMES
+
+KINDS = ["symmetric", "paper_shuffle", "ordinal", "centroid", "asymmetric", "emotion_wheel"]
 KIND_HELP = {
     "symmetric": "flip to a uniformly random OTHER class",
     "paper_shuffle": "paper's setup: take rate% of samples and shuffle their labels among themselves",
     "ordinal": "flip to nearby classes on an ordered scale (e.g. star ratings): p ~ exp(-gamma*|y-k|)",
     "centroid": "favor classes with similar training-text TF-IDF centroids",
     "asymmetric": "flip to one fixed related class per label (ordinal neighbor or nearest centroid)",
+    "emotion_wheel": "GoEmotions flips biased by distance on Plutchik's wheel",
 }
+WHEEL_ROOTS = {
+    "joy": ("amusement", "excitement", "joy", "optimism", "pride", "relief"),
+    "trust": ("admiration", "approval", "caring", "gratitude", "love"),
+    "fear": ("embarrassment", "fear", "nervousness"),
+    "surprise": ("confusion", "realization", "surprise"),
+    "sadness": ("disappointment", "grief", "sadness"),
+    "disgust": ("disapproval", "disgust", "remorse"),
+    "anger": ("anger", "annoyance"),
+    "anticipation": ("curiosity", "desire"),
+}
+WHEEL_INDEX = {label: index for index, labels in enumerate(WHEEL_ROOTS.values()) for label in labels}
+
+
+def emotion_distances():
+    """Local secondary-emotion mapping and neutral rule for the paper's noise model."""
+    roots = np.array([WHEEL_INDEX.get(label, -1) for label in GOEMO_NAMES])
+    steps = np.abs(roots[:, None] - roots)
+    distance = np.minimum(steps, len(WHEEL_ROOTS) - steps)
+    distance[(roots[:, None] == -1) | (roots == -1)] = 2
+    np.fill_diagonal(distance, 0)
+    return distance
 
 
 def class_similarity(texts, y, n_classes):
@@ -34,8 +58,10 @@ def validate_noise(kind, rate, gamma, tau, mode):
         raise ValueError("Choose a supported noise type and a rate from 0 to 1.")
     if kind == "ordinal" and mode != "ordinal":
         raise ValueError("Ordinal noise requires an ordered dataset, such as SST-5.")
-    if kind == "ordinal" and (not np.isfinite(gamma) or gamma < 0):
-        raise ValueError("Ordinal strength must be finite and nonnegative.")
+    if kind == "emotion_wheel" and mode != "emotion":
+        raise ValueError("Emotion-wheel noise requires the GoEmotions dataset.")
+    if kind in ("ordinal", "emotion_wheel") and (not np.isfinite(gamma) or gamma < 0):
+        raise ValueError("Semantic distance strength must be finite and nonnegative.")
     if kind == "centroid" and (not np.isfinite(tau) or tau < 1e-8):
         raise ValueError("Centroid temperature must be at least 0.00000001.")
 
@@ -50,13 +76,18 @@ def flip_matrix(kind, n_classes, sim=None, gamma=1.0, tau=0.05, labels=None, mod
         return np.broadcast_to(np.bincount(labels, minlength=n_classes) / len(labels), P.shape).copy()
     if len(active) < 2:
         raise ValueError("Noise injection needs at least two training classes.")
+    wheel = emotion_distances() if kind == "emotion_wheel" else None
+    if wheel is not None and n_classes != len(wheel):
+        raise ValueError("Emotion-wheel noise requires all GoEmotions class IDs.")
     for c in active:
         other = active[active != c]
         distance = np.abs(other - c)
         if kind == "asymmetric":
             related = np.argmin(distance) if mode == "ordinal" else np.argmax(sim[c, other])
             P[c, other[related]] = 1
-        elif kind == "ordinal":
+        elif kind in ("ordinal", "emotion_wheel"):
+            if wheel is not None:
+                distance = wheel[c, other]
             values = np.exp(-gamma * (distance - distance.min()))
             P[c, other] = values / values.sum()
         elif kind == "centroid":

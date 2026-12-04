@@ -9,7 +9,7 @@ AUTHORS_CODE = "https://github.com/tsosea2/Label-Aware-Noise-Elimination"
 REFERENCE = {
     "SST-5 (zip)": ("Accuracy", "acc", {
         0.0: ((56.3, 0.6), (58.9, 0.4)),
-        0.2: ((48.9, 1.5), (53.1, 1.6)),
+        0.2: ((48.9, 3.7), (53.1, 1.6)),
         0.4: (None, (45.7, 1.3)),
     }),
     "GoEmotions (zip)": ("Weighted F1", "weighted_f1", {

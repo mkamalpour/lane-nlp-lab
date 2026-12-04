@@ -6,7 +6,7 @@ Run reproducible text classification experiments on noisy labels. This NLP assig
 
 Use Python 3.11 or 3.12. From this folder, install `requirements.txt` into your chosen environment, then start the app with `python app.py`. Open http://127.0.0.1:7860. Transformer models download weights on first use unless they are already cached.
 
-On the Windows machine set up with the Conda environment at `H:\Lane_cache\env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1` from the project root. The launcher stores model downloads and temporary files under `H:\Lane_cache`. Pass `cli` followed by the usual CLI arguments to use the same environment for command-line runs. The built-in demo with the bag-of-words backbone runs on CPU without downloading model weights.
+On the Windows machine set up with the Conda environment at `H:\Lane_cache\env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1` from the project root. The launcher uses the model cache on H: and places Gradio temporary files under the system temporary directory. Pass `cli` followed by CLI arguments to use the same environment for command-line runs. The built-in demo with the bag-of-words backbone runs on CPU without downloading model weights.
 
 | Dataset | Input | Treatment |
 | --- | --- | --- |
@@ -41,3 +41,23 @@ python run_cli.py --dataset "SST-5 (zip)" --path "data/SST-5.zip" --noise paper_
 ```
 
 The default CLI output is `results/cli_results.csv`, with a separate paper-comparison CSV for the two paper datasets.
+
+### Assignment runs
+
+The **Assignment** tab loads either archive, displays hardware availability and local saved-run counts, and downloads the report. To run both supplied datasets from PowerShell, use the same launcher:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic-extra
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic-shuffle
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment bow
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment wheel
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment bert
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment report
+```
+
+The classic suites cover all six supported classifiers. The bag-of-words and wheel suites use full data, and the BERT suite uses a 128-example cap on each split. Suite runs resume from completed results in `results/`. Parallel workers need separate `--shard` values and disjoint seeds. The report command refreshes the measured tables in [the assignment report](LANE_ASSIGNMENT_REPORT.md).
+
+On a CUDA host that can fit two BERT-base encoders, `assignment bert-full --device cuda` runs the full-split CE, Gaussian LANE and sigmoid LANE sweep at 0%, 20% and 40% requested training shuffle across five seeds. It checkpoints each run and uses historical ALM statistics. The lab augmentations still differ from the paper's, so the resulting table reports local BERT fine-tuning.
+
+The `assignment classic-quick` suite runs the shorter GoEmotions supplement at 20% noise with one seed and fixed settings. The report lists it separately from the multi-seed grid.

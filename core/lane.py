@@ -7,11 +7,14 @@ text augmentation, mean instead of sum in the losses, clamped similarity weights
 SupCon temperature 0.1, and a simplified AUM-drop baseline.
 """
 import math
+import os
 import random
 import re
 import time
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, asdict
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -40,7 +43,7 @@ class LaneConfig:
     lr: float = 0.0                # 0 -> auto (2e-3 bow, 3e-5 transformers)
     weight_fn: str = "gauss"       # gauss (paper) | sigmoid | linear
     sim_source: str = "learned"    # learned (paper, auxiliary net) | centroid | uniform
-    stat_scope: str = "batch"      # batch (paper) | epoch (statistics from previous epoch)
+    stat_scope: str = "batch"      # current batch | previous epoch | latest history across examples
     aug_factor: int = 1            # augmented copies per sample for SupCon positives
     temperature: float = 0.1
     scl_weight: float = 1.0
@@ -50,12 +53,13 @@ class LaneConfig:
     max_len: int = 64
     seed: int = 0
     device: str = "auto"
+    fused_optimizer: bool = False
 
 
 def validate_config(cfg):
     for name, allowed in {
         "variant": VARIANTS, "device": ("auto", "cpu", "cuda"),
-        "weight_fn": ("gauss", "sigmoid", "linear"), "stat_scope": ("batch", "epoch"),
+        "weight_fn": ("gauss", "sigmoid", "linear"), "stat_scope": ("batch", "epoch", "historical"),
         "sim_source": ("learned", "centroid", "uniform"),
     }.items():
         if getattr(cfg, name) not in allowed:
@@ -111,16 +115,37 @@ class HFEncoder(nn.Module):
         super().__init__()
         from transformers import AutoModel, AutoTokenizer
         model_id = "google-bert/bert-base-uncased" if name == "bert-base-uncased" else name
-        self.tok = AutoTokenizer.from_pretrained(model_id)
-        self.model = AutoModel.from_pretrained(model_id)
+        location = cached_model_location(model_id)
+        self.tok = AutoTokenizer.from_pretrained(location)
+        self.model = AutoModel.from_pretrained(location)
         self.max_len = max_len
         self.out_dim = self.model.config.hidden_size
 
-    def forward(self, texts):
+    def tokenize(self, texts):
         dev = next(self.model.parameters()).device
-        b = self.tok(list(texts), padding=True, truncation=True, max_length=self.max_len,
-                     return_tensors="pt").to(dev)
-        return self.model(**b).last_hidden_state[:, 0]
+        return self.tok(list(texts), padding=True, truncation=True, max_length=self.max_len,
+                        return_tensors="pt").to(dev)
+
+    def forward(self, inputs):
+        tokens = inputs if isinstance(inputs, Mapping) else self.tokenize(inputs)
+        return self.model(**tokens).last_hidden_state[:, 0]
+
+
+def cached_model_location(model_id):
+    """Resolve the default BERT snapshot in a local cache without a Hub request."""
+    cache = os.environ.get("HF_HUB_CACHE")
+    if model_id != "google-bert/bert-base-uncased" or not cache:
+        return model_id
+    directory = Path(cache) / "models--google-bert--bert-base-uncased"
+    ref = directory / "refs" / "main"
+    if not ref.is_file():
+        return model_id
+    revision = ref.read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[a-f0-9]{40}", revision):
+        return model_id
+    snapshot = directory / "snapshots" / revision
+    files = ("config.json", "model.safetensors", "tokenizer.json")
+    return str(snapshot) if all((snapshot / file).is_file() for file in files) else model_id
 
 
 class Net(nn.Module):
@@ -168,10 +193,13 @@ def lam_fn(kind, a, mu, var):
 
 def compute_lambda(alm_b, stat, kind):
     """Eq. 4-6: weight only samples with ALM<0 AND ALM<mu(negative ALMs); others get 1."""
-    lam = torch.ones_like(alm_b)
     if stat.numel() < 2:
-        return lam
-    mu, var = stat.mean(), stat.var(unbiased=False)
+        return torch.ones_like(alm_b)
+    return compute_lambda_with_moments(alm_b, stat.mean(), stat.var(unbiased=False), kind)
+
+
+def compute_lambda_with_moments(alm_b, mu, var, kind):
+    lam = torch.ones_like(alm_b)
     if var < 1e-12:
         return lam
     m = (alm_b < 0) & (alm_b < mu)
@@ -265,11 +293,14 @@ def train_lane(cfg, data, y_noisy):
     pi = make_net(cfg, vocab, K, dev) if use_pi else None
     params = list(net.parameters()) + (list(pi.parameters()) if pi else [])
     lr = cfg.lr or (2e-3 if cfg.backbone == "bow" else 3e-5)
-    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0 if cfg.backbone == "bow" else 0.01)
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0 if cfg.backbone == "bow" else 0.01,
+                            fused=True if cfg.fused_optimizer else None)
     total = max(cfg.epochs * math.ceil(N / cfg.batch_size), 1)
     sched = LambdaLR(opt, lambda s: max(0.0, 1 - s / total))
 
     lm_sum, cnt = np.zeros(N), np.zeros(N)
+    use_historical_stats = use_w and cfg.stat_scope == "historical"
+    negative_count, negative_sum, negative_squares = 0, 0.0, 0.0
     alive = np.ones(N, bool)
     final_w = np.ones(N)
     noisy = y != y_clean
@@ -304,10 +335,12 @@ def train_lane(cfg, data, y_noisy):
             if use_pi and cfg.aug_factor > 0:
                 all_t = texts + [augment(t, rnd) for _ in range(cfg.aug_factor) for t in texts]
             yy = yb.repeat(len(all_t) // B)
-            logits, z = net(all_t)
+            # Both transformer encoders see the same augmented text and tokenization.
+            inputs = net.enc.tokenize(all_t) if use_pi and isinstance(net.enc, HFEncoder) else all_t
+            logits, z = net(inputs)
             lg = logits[:B]
             if use_pi:
-                pl, _ = pi(all_t)
+                pl, _ = pi(inputs)
                 w_all = F.softmax(pl, dim=1)
 
             with torch.no_grad():                       # margins, Eq. 1 and Eq. 3
@@ -325,14 +358,26 @@ def train_lane(cfg, data, y_noisy):
                     LM = torch.where(M < 0, M / wj.clamp(min=cfg.w_min), M)
                 else:
                     LM = M
+                if use_historical_stats:
+                    old_alm = lm_sum[idx] / np.maximum(cnt[idx], 1)
+                    old_negative = old_alm[old_alm < 0]
                 lm_sum[idx] += LM.cpu().numpy()
                 cnt[idx] += 1
-                alm_b = torch.tensor(lm_sum[idx] / cnt[idx], dtype=torch.float32, device=dev)
-                if use_w and ep > cfg.warmup_epochs:
+                updated_alm = lm_sum[idx] / cnt[idx]
+                alm_b = torch.tensor(updated_alm, dtype=torch.float32, device=dev)
+                lam = torch.ones_like(alm_b)
+                if use_historical_stats:
+                    new_negative = updated_alm[updated_alm < 0]
+                    negative_count += len(new_negative) - len(old_negative)
+                    negative_sum += new_negative.sum() - old_negative.sum()
+                    negative_squares += np.square(new_negative).sum() - np.square(old_negative).sum()
+                    if negative_count >= 2 and ep > cfg.warmup_epochs:
+                        mu = negative_sum / negative_count
+                        var = alm_b.new_tensor(max(0.0, negative_squares / negative_count - mu ** 2))
+                        lam = compute_lambda_with_moments(alm_b, mu, var, cfg.weight_fn)
+                elif use_w and ep > cfg.warmup_epochs:
                     stat = epoch_stat if epoch_stat is not None else alm_b[alm_b < 0]
                     lam = compute_lambda(alm_b, stat, cfg.weight_fn)
-                else:
-                    lam = torch.ones(B, device=dev)
 
             loss = (lam * F.cross_entropy(lg, yb, reduction="none")).mean()   # Eq. 7
             if use_pi:
