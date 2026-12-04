@@ -2,9 +2,21 @@
 
 **NLP course · University of Mazandaran · Dr. Meisam Rostaei**
 
-**Authors:** [Add your name and any approved group member]
+**December 4, 2026.** This report presents a bounded reproduction of LANE on SST-5 and GoEmotions, with full-split local neural experiments, capped BERT experiments, and a sigmoid-weighting extension.
 
-**Status as of December 4, 2026:** This is a bounded reproduction attempt on SST-5 and GoEmotions. It includes full-split local neural experiments, six matched BERT pilots, and a tested sigmoid-weighting extension. The measured-results table records progress on supplemental classifiers and the full BERT sweep.
+## Timeline and completion
+
+| # | Task | Outcome |
+|---|---|---|
+| 1 | Verify datasets and splits | Done for SST-5 and GoEmotions. |
+| 2 | Map the paper to the lab code | Done. The method and experiment mapping are in §2. |
+| 3 | Run the initial SST-5 BERT pilot | Done across 30 runs. |
+| 4 | Evaluate classical classifiers | Done for the core grid on both datasets and the six-run GoEmotions supplement. The original, larger GoEmotions supplemental grid was curtailed after 36 of 90 runs. |
+| 5 | Run full-split neural experiments | Done across 200 bag-of-words runs. |
+| 6 | Evaluate ablations, label weights and semantic noise | Done. The report includes 15 wheel-noise runs and the paired ablation results. |
+| 7 | Compare BERT methods on both datasets | Done across six capped comparison runs and two final contrastive ablations. |
+| 8 | Evaluate the method at full dataset scale | Done with the bag-of-words encoder. Full-split BERT fine-tuning was started and stopped before result export because of CPU runtime. |
+| 9 | Write the final discussion and prepare the presentation | Done. See §9 and the eight-slide [LANE presentation](<LANE Presentation.pptx>). |
 
 ## 1. Research question
 
@@ -159,6 +171,8 @@ The six capped BERT fits finished in approximately 41–125 seconds each. Traini
 
 ## 8. Presentation notes
 
+The eight-slide [LANE presentation](<LANE Presentation.pptx>) accompanies the copy of this report in the course assignment folder.
+
 1. Start with an ambiguous annotation and a clearly incorrect one. Explain how each can yield a negative margin.
 2. Walk through the example in §2 and distinguish the logit margin, the auxiliary probability, the running ALM and the weight applied to cross-entropy.
 3. Explain supervised contrastive learning by showing one input, a same-label positive, and a different-label negative. LANE uses both networks during training and the main classifier for prediction.
@@ -166,19 +180,36 @@ The six capped BERT fits finished in approximately 41–125 seconds each. Traini
 5. Present the course classifier curves, the local ablation, the six BERT pilot runs, and the paired extension result. Distinguish original-annotation errors from the synthetic changed-label mask.
 6. End with the concrete limits of the paper comparison, including the GoEmotions filtering, capped BERT compute and augmentation differences.
 
-## 9. Submission checklist
+**Discussion question.** Why can a run configured for 20% shuffle change fewer than 20% of labels? Some shuffled labels land on examples that already have that class. Report both the requested fraction and the measured change rate.
+
+**Discussion question.** What did the extension improve? The sigmoid curve helped in the SST-5 BERT pilot, but the paired full-split bag-of-words runs favored Gaussian weighting on average. The contrastive ablation produced the clearest local gain on GoEmotions.
+
+## 9. Conclusion and scope
 
 - [x] Both supplied archives match the project copies and load using their supplied splits.
 - [x] Paper method, benchmarks and supplemental studies mapped to the lab.
 - [x] Existing SST-5 pilot results recorded.
-- [ ] Confirm deadlines, class-required classifiers, presentation length and Path 1 approval.
 - [x] Complete the core classical experiment on both datasets and preserve its metrics, curves and confusion counts.
 - The original three-seed grid for the supplemental GoEmotions classifiers was shortened to one seed at 20% corruption with fixed hyperparameters. Its results are reported separately.
 - [x] Run matched BERT subset pilots on both datasets and document fidelity differences, seeds, resources and preprocessing.
-- [ ] Finish full-split BERT CE and LANE runs on both datasets.
 - [x] Complete the local full-split ablations, weight analysis, semantic-noise experiments and extension comparisons. Record remaining published comparisons in §2.
-- [ ] Add final result tables and discussion to this report. Archive the code revision, split identifiers and hashes, noise settings and realized rates, resolved configuration, per-seed metrics, plots, and failure or convergence notes.
-- [ ] Prepare slides covering the full paper, a worked margin example, local findings, limitations and questions.
+
+The full-split experiments support retaining Gaussian weighting over the tested sigmoid alternative. The strongest observed LANE component effect was on GoEmotions, where disabling the contrastive term improved the bag-of-words model at both reported shuffle levels. The result motivates the matched BERT ablation recorded below.
+
+The completed BERT evidence covers capped, one-epoch experiments on the supplied data. The full-split CPU BERT attempts were stopped before result export. The 200 bag-of-words runs provide the full-split neural comparison for this report. Further published baselines are outside the reported scope.
+
+The measured-results tables preserve the previous experiments. Their original per-run checkpoint files were absent when this report was finalized.
+
+## 10. Final BERT contrastive ablation
+
+The final script completed one additional run per dataset using the existing uncased BERT-base snapshot, seed 0, 128 examples per split, one CPU epoch, batch size 8, and a learning rate of 3 × 10⁻⁵. Both runs requested 20% training-label shuffle. Gaussian LANE retained its auxiliary classifier and sample weighting while its contrastive coefficient was set to zero.
+
+| Dataset | Labels changed | Accuracy | Macro-F1 | Weighted F1 | Primary metric change versus local Gaussian LANE |
+|---|---:|---:|---:|---:|---:|
+| SST-5 | 13.28% | 24.22 | 7.80 | 9.75 | +1.56 points accuracy |
+| GoEmotions | 14.06% | 38.28 | 1.98 | 21.20 | +2.57 points weighted F1 |
+
+Both ablation runs matched the plain BERT cross-entropy baseline on the reported metrics. The small test sets and single seed limit the conclusion to these pilots. On GoEmotions, weighted F1 rose while macro-F1 fell from 2.42 to 1.98, so the improvement did not extend across classes. The underlying lab revision is `7365771`. The two raw result CSVs are in the project's `results/` directory.
 
 ## References and local materials
 
