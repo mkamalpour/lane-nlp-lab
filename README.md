@@ -56,7 +56,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment be
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment report
 ```
 
-The classic suites cover all six supported classifiers. The bag-of-words and wheel suites use full data, and the BERT suite uses a 128-example cap on each split. Suite runs resume from completed results in `results/`. Parallel workers need separate `--shard` values and disjoint seeds. The report command refreshes the measured tables in [the assignment report](LANE_ASSIGNMENT_REPORT.md).
+The classic suites cover all six supported classifiers. The bag-of-words and wheel suites use full data, and the BERT suite uses a 128-example cap on each split. Suite runs resume from completed results in `results/`. Parallel workers need separate `--shard` values and disjoint seeds. The report command refreshes the saved-run summary in the [compact assignment report](LANE_ASSIGNMENT_REPORT.md) and the detailed tables in the [evidence appendix](LANE_ASSIGNMENT_EVIDENCE.md).
 
 On a CUDA host that can fit two BERT-base encoders, `assignment bert-full --device cuda` runs the full-split CE, Gaussian LANE and sigmoid LANE sweep at 0%, 20% and 40% requested training shuffle across five seeds. It checkpoints each run and uses historical ALM statistics. The lab augmentations still differ from the paper's, so the resulting table reports local BERT fine-tuning.
 

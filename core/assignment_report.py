@@ -9,6 +9,7 @@ from .paper import REFERENCE
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT_PATH = ROOT / "LANE_ASSIGNMENT_REPORT.md"
+EVIDENCE_PATH = ROOT / "LANE_ASSIGNMENT_EVIDENCE.md"
 DATASETS = ("SST-5 (zip)", "GoEmotions (zip)")
 SUITES = {
     "classic": ("TF-IDF course classifiers", "Full splits", 90),
@@ -21,8 +22,8 @@ SUITES = {
     "bert-full": ("BERT fine-tuning comparisons", "Full splits", 45),
 }
 SCORES = ["acc", "macro_f1", "weighted_f1"]
-START = "<!-- assignment-results-start -->"
-END = "<!-- assignment-results-end -->"
+UPDATE_START = "<!-- saved-runs-start -->"
+UPDATE_END = "<!-- saved-runs-end -->"
 LANE = "LANE (local adaptation)"
 SIGMOID = "LANE + sigmoid weights [idea]"
 NO_CONTRASTIVE = "LANE without contrastive loss [idea]"
@@ -181,13 +182,45 @@ def rare_emotion_rows(records):
     return rows
 
 
+def write_measurement_block(path, heading, body):
+    original = path.read_text(encoding="utf-8") if path.exists() else f"# {heading}\n"
+    block = "\n\n".join([UPDATE_START, f"## {heading}", *body, UPDATE_END])
+    before, marker, after = original.partition(UPDATE_START)
+    if marker:
+        _, end_marker, suffix = after.partition(UPDATE_END)
+        if not end_marker:
+            raise ValueError(f"Unclosed saved-runs block in {path}")
+    else:
+        suffix = ""
+    updated = before.rstrip() + "\n\n" + block + suffix.rstrip() + "\n"
+    if updated != original:
+        temporary = path.with_suffix(".md.tmp")
+        temporary.write_text(updated, encoding="utf-8")
+        temporary.replace(path)
+
+
 def write_report():
-    path = REPORT_PATH
-    report = path.read_text(encoding="utf-8").split(START)[0].rstrip()
     snapshots = {name: read_suite(name) for name in SUITES}
-    sections = [START, "## Measured assignment results",
-                "Scores are percentages. Cells show mean ± sample SD when multiple seeds completed.",
-                table(["Dataset", "Experiment", "Data coverage", "Completed", "Planned"], progress_rows(snapshots))]
+    if not any(snapshots.values()):
+        print(f"{REPORT_PATH} (no saved suite results to add)")
+        return
+    progress = list(progress_rows(snapshots))
+    summary = table(["Dataset", "Experiment", "Data coverage", "Saved", "Planned"],
+                    [row for row in progress if row[3]])
+    highlights = []
+    for suite in ("bow", "wheel", "bert", "bert-full"):
+        if snapshots[suite]:
+            frame = neural_frame(snapshots[suite])
+            rows = summary_rows(frame.loc[(frame.rate == .2) & frame.method.isin([LANE, SIGMOID])], "method")
+            for dataset, noise, _, _, method, count, accuracy, _, weighted_f1 in rows:
+                highlights.append((suite, dataset, noise, method, count, accuracy, weighted_f1))
+    compact = ["Counts below describe the locally saved checkpoints.",
+               summary, "[Detailed tables and diagnostics](LANE_ASSIGNMENT_EVIDENCE.md#saved-run-evidence)."]
+    if highlights:
+        compact.insert(2, table(["Suite", "Dataset", "20% noise type", "Method", "Runs",
+                                 "Accuracy (%)", "Weighted F1 (%)"], highlights))
+    sections = ["Scores are percentages. Cells show mean ± sample SD when multiple seeds completed.",
+                table(["Dataset", "Experiment", "Data coverage", "Saved", "Planned"], progress)]
     classic = snapshots["classic"] + snapshots["classic-extra"] + snapshots["classic-shuffle"]
     if classic:
         classic_frame = pd.DataFrame([{"dataset": item["key"][0], **run}
@@ -252,9 +285,9 @@ def write_report():
                              "paired seed predictions at 20% requested shuffle.",
                              table(["Label", "Pooled support", "Gaussian recall", "Sigmoid recall",
                                     "Gaussian F1", "Sigmoid F1"], rare_rows)])
-    path.write_text(report + "\n\n" + "\n\n".join(part for part in sections if part) + "\n\n" + END + "\n",
-                    encoding="utf-8")
-    print(path)
+    write_measurement_block(EVIDENCE_PATH, "Saved run evidence", [part for part in sections if part])
+    write_measurement_block(REPORT_PATH, "Saved run summary", compact)
+    print(REPORT_PATH)
 
 
 if __name__ == "__main__":
