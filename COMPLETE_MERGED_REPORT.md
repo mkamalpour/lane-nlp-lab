@@ -336,6 +336,22 @@ H:\Lane_cache\env\python.exe -m pip install torch==2.3.0 torchvision==0.18.0 tor
 - [x] Comprehensive dataset analysis report with 14 figures
 - [x] Full evidence appendix with all results tables
 
+## 10.2 Execution Status Summary
+
+| Component | Status | Details |
+|-----------|--------|---------|
+| **Dataset Analysis (7 datasets)** | ✅ **Complete** | Full stats, class dist, vocab, 14 figures |
+| **TF-IDF Classic ML (SST-5, GoEmotions)** | ✅ **Complete** | 342 runs, 3 models × 4 noise types × 3 seeds |
+| **TF-IDF Classic ML (5 more datasets)** | 🔄 **Running** | CPU analysis in progress (79/140 tasks) |
+| **Neural Bag-of-Words (SST-5, GoEmotions)** | ✅ **Complete** | 200 runs, 6 variants × 5 seeds |
+| **BERT Pilots (capped, CPU)** | ✅ **Complete** | 6 runs, 3 variants × 1 seed |
+| **Sigmoid vs Gaussian Extension** | ✅ **Complete** | 8 conditions, paired seeds |
+| **Ablation Studies** | ✅ **Complete** | Contrastive, ALM, weighting, AUM-drop |
+| **Semantic Noise (ordinal, centroid, wheel)** | ✅ **Complete** | 3 noise types |
+| **Full LANE with BERT (full splits)** | ❌ **Needs GPU** | Requires CUDA PyTorch |
+| **Full Classic ML on 7 datasets** | ⏳ **CPU Limited** | 10 min/task on CPU |
+| **RoBERTa / Full Paper Tables** | ❌ **Needs GPU** | Requires CUDA PyTorch |
+
 ## 10.2 Not Completed (Require GPU/Time) ❌
 - [ ] Full classic ML classification on all 7 datasets (CPU too slow)
 - [ ] Full LANE reproduction with BERT (Tables 2,3,4,6,7)
