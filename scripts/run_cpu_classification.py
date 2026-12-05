@@ -66,8 +66,6 @@ ALL_MODELS = [
     'decision_tree',
     'random_forest',
     'xgboost',
-    'lightgbm',
-    'catboost',
 ]
 
 # Fast models for quick testing
@@ -335,11 +333,11 @@ def main():
     
     if args.full:
         args.datasets = list(DEFAULT_DATASETS.keys())
-        args.models = [m for m in ALL_MODELS if m != 'logistic_regression_saga']
+        args.models = [m for m in ALL_MODELS]
         args.noise_rates = [0.0, 0.2]
         args.seeds = [0]
         args.noise_types = ['paper_shuffle']
-        print("FULL MODE: 7 datasets, 10 models, 2 noise rates, 1 seed")
+        print("FULL MODE: 7 datasets, 9 models, 2 noise rates, 1 seed")
     
     if args.fast_models:
         args.models = FAST_MODELS
