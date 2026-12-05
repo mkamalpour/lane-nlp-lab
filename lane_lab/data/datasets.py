@@ -456,6 +456,9 @@ class DatasetLoader:
         dir_map = {
             "sst5": "sst_5",
             "goemotions": "goemotions",
+            "yelp": "yelp_review_full",
+            "yahoo": "yahoo_answers",
+            "agnews": "ag_news",
         }
         dir_name = dir_map.get(dataset_name.lower(), dataset_name.lower())
         dataset_dir = self.cache_dir / dir_name
