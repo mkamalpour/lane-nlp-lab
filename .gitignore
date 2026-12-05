@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Build artifacts
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+ENV/
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+*.log
+*.tmp
+*.temp
+.cache/
+*.pkl
+*.joblib
+
+# Data (large files)
+*.parquet
+*.csv
+!scripts/*.csv
+!comprehensive_report/*.csv
+
+# Model checkpoints
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+
+# Wandb/MLflow
+wandb/
+mlruns/
+.mlflow/
+
+# Gradio
+gradio_cached_examples/
+*.gradio/
+
+# Reports (generated)
+comprehensive_report/*.csv
+!comprehensive_report/COMPREHENSIVE_ANALYSIS_REPORT.md
+!comprehensive_report/FINAL_COMPLETE_REPORT.md
+
+# Cache
+H:/Lane_cache/
+.cache/
