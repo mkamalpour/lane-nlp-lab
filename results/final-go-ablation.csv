@@ -1,0 +1,2 @@
+config,variant,backbone,epochs,batch_size,lr,weight_fn,sim_source,stat_scope,aug_factor,temperature,scl_weight,w_min,warmup_epochs,aum_drop_after,max_len,seed,device,fused_optimizer,rate,realised_rate,noise,gamma,tau,epoch,val_macro_f1,macro_f1,acc,weighted_f1,alm_auc,resolved_lr,resolved_device,seconds
+LANE without contrastive loss [idea],lane,bert-base-uncased,1,8,0.0,gauss,learned,batch,1,0.1,0.0,0.05,0,2,64,0,cpu,False,0.2,0.140625,paper_shuffle,1.0,0.05,1,0.020064205457463884,0.01977401129943503,0.3828125,0.2119526836158192,0.647979797979798,3e-05,cpu,82.133535861969

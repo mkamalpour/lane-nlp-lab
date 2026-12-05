@@ -1,0 +1,7 @@
+Dataset,Selected noise (%),Configuration,Metric,Paper table,Paper mean (%),Paper SD,Local mean (%),Local SD,Local runs,Descriptive difference (pp)
+SST-5 (zip),0,CE baseline,Accuracy,2,56.3,0.6,,,0,
+SST-5 (zip),0,LANE (local adaptation),Accuracy,2,58.9,0.4,,,0,
+SST-5 (zip),20,CE baseline,Accuracy,3,48.9,3.7,,,0,
+SST-5 (zip),20,LANE (local adaptation),Accuracy,3,53.1,1.6,,,0,
+SST-5 (zip),40,CE baseline,Accuracy,7,,,,,0,
+SST-5 (zip),40,LANE (local adaptation),Accuracy,7,45.7,1.3,,,0,

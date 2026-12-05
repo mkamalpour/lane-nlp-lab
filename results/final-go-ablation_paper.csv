@@ -1,0 +1,7 @@
+Dataset,Selected noise (%),Configuration,Metric,Paper table,Paper mean (%),Paper SD,Local mean (%),Local SD,Local runs,Descriptive difference (pp)
+GoEmotions (zip),0,CE baseline,Weighted F1,2,63.6,1.2,,,0,
+GoEmotions (zip),0,LANE (local adaptation),Weighted F1,2,66.5,0.5,,,0,
+GoEmotions (zip),20,CE baseline,Weighted F1,3,21.5,2.8,,,0,
+GoEmotions (zip),20,LANE (local adaptation),Weighted F1,3,24.3,1.2,,,0,
+GoEmotions (zip),40,CE baseline,Weighted F1,7,,,,,0,
+GoEmotions (zip),40,LANE (local adaptation),Weighted F1,7,20.5,0.9,,,0,

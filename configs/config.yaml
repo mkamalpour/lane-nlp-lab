@@ -1,0 +1,127 @@
+# LANE Lab Configuration
+# Copy to config.local.yaml and modify for local overrides
+
+defaults:
+  - _self_
+  - hardware: cuda
+  - data: default
+  - model: bert_base
+  - training: default
+  - experiment: default
+  - noise: paper_shuffle
+
+# Hardware configuration
+hardware:
+  device: "auto"  # auto, cuda, cpu, mps
+  mixed_precision: true
+  compile: false  # torch.compile
+  num_workers: 4
+  pin_memory: true
+  seed: 42
+  deterministic: true
+
+# Data configuration
+data:
+  cache_dir: "H:/Lane_cache/datasets"
+  hf_cache_dir: "H:/Lane_cache/huggingface"
+  torch_cache_dir: "H:/Lane_cache/torch"
+  max_length: 512
+  train_split: "train"
+  val_split: "validation"
+  test_split: "test"
+  text_column: "text"
+  label_column: "label"
+  lowercase: false
+  strip_whitespace: true
+
+# Model configuration
+model:
+  name: "bert-base-uncased"
+  type: "transformer"  # transformer, rnn, cnn, bow, classic
+  num_classes: 5
+  hidden_size: 768
+  num_layers: 12
+  num_heads: 12
+  dropout: 0.1
+  pooling: "cls"  # cls, mean, max
+  freeze_backbone: false
+  gradient_checkpointing: true
+  use_fast_tokenizer: true
+
+# Training configuration
+training:
+  epochs: 10
+  batch_size: 32
+  eval_batch_size: 64
+  learning_rate: 2e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_grad_norm: 1.0
+  optimizer: "adamw"  # adamw, adam, sgd, adafactor
+  scheduler: "linear"  # linear, cosine, constant, polynomial
+  early_stopping_patience: 3
+  early_stopping_metric: "val_macro_f1"
+  gradient_accumulation_steps: 1
+  logging_steps: 50
+  eval_steps: 500
+  save_steps: 500
+  save_total_limit: 3
+  load_best_model_at_end: true
+  metric_for_best_model: "val_macro_f1"
+  greater_is_better: true
+  seed: 42
+
+# Experiment configuration
+experiment:
+  name: "lane_experiment"
+  output_dir: "results"
+  track_with: "wandb"  # wandb, mlflow, tensorboard, none
+  wandb_project: "lane-lab"
+  wandb_entity: null
+  log_level: "INFO"
+  save_predictions: true
+  save_confusion_matrix: true
+  save_weights: false
+
+# Noise configuration
+noise:
+  type: "paper_shuffle"  # symmetric, paper_shuffle, ordinal, centroid, asymmetric, emotion_wheel
+  rate: 0.2
+  gamma: 1.0
+  tau: 0.05
+  seed: 0
+
+# LANE specific configuration
+lane:
+  variant: "lane"  # lane, lane_sim, lane_alm, aum_drop, ce
+  weight_fn: "gauss"  # gauss, sigmoid, linear
+  sim_source: "learned"  # learned, centroid, uniform
+  stat_scope: "batch"  # batch, epoch, historical
+  aug_factor: 1
+  temperature: 0.1
+  scl_weight: 1.0
+  w_min: 0.05
+  warmup_epochs: 0
+  aum_drop_after: 2
+  use_auxiliary: true
+  use_contrastive: true
+
+# Classic models configuration
+classic:
+  models:
+    - "naive_bayes"
+    - "logistic_regression"
+    - "linear_svm"
+    - "knn"
+    - "decision_tree"
+    - "random_forest"
+    - "xgboost"
+    - "lightgbm"
+    - "catboost"
+  tfidf:
+    ngram_range: [1, 2]
+    min_df: 1
+    max_features: 50000
+    sublinear_tf: true
+  hyperparameter_tuning: true
+  cv_folds: 3
