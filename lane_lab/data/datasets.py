@@ -16,6 +16,11 @@ from urllib.request import urlretrieve
 from urllib.parse import urlparse
 import pandas as pd
 import numpy as np
+
+from lane_lab.utils.paths import DATASETS_DIR, configure_cache
+
+configure_cache()
+
 from datasets import load_dataset, DatasetDict, Dataset
 from huggingface_hub import hf_hub_download, snapshot_download
 from tqdm import tqdm
@@ -323,10 +328,16 @@ ADDITIONAL_DATASETS = {
 ALL_DATASETS = {**LANE_DATASETS, **ADDITIONAL_DATASETS}
 
 
+def _single_label(value):
+    if isinstance(value, (list, tuple, np.ndarray)):
+        return value[0] if len(value) == 1 else None
+    return value
+
+
 class DatasetDownloader:
     """Downloads and manages datasets from multiple sources."""
     
-    def __init__(self, cache_dir: Union[str, Path] = "H:/Lane_cache/datasets"):
+    def __init__(self, cache_dir: Union[str, Path] = DATASETS_DIR):
         self.cache_dir = Path(cache_dir)
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.downloaded: Dict[str, Path] = {}
@@ -441,7 +452,7 @@ class DatasetDownloader:
 class DatasetLoader:
     """Loads datasets into a unified format for training."""
     
-    def __init__(self, cache_dir: Union[str, Path] = "H:/Lane_cache/datasets",
+    def __init__(self, cache_dir: Union[str, Path] = DATASETS_DIR,
                  max_length: int = 512,
                  text_column: str = "text",
                  label_column: str = "label"):
@@ -502,14 +513,18 @@ class DatasetLoader:
         for split_key, split_name in info.splits.items():
             try:
                 df = self.load_split(dataset_name, split_key)
+                if dataset_name.lower() == "yahoo" and {"question_title", "question_content"} <= set(df):
+                    df[text_col] = (
+                        df["question_title"].fillna("").str.strip() + " "
+                        + df["question_content"].fillna("").str.strip()
+                    ).str.strip()
                 # Standardize columns
                 if text_col in df.columns and label_col in df.columns:
                     df = df[[text_col, label_col]].rename(columns={text_col: "text", label_col: "label"})
                     
-                    # Handle multi-label datasets (e.g., GoEmotions) - convert to single-label by taking first label
-                    if df["label"].apply(lambda x: isinstance(x, (list, np.ndarray))).any():
-                        df["label"] = df["label"].apply(lambda x: x[0] if isinstance(x, (list, np.ndarray)) and len(x) > 0 else -1)
-                        df = df[df["label"] >= 0]
+                    if df["label"].map(lambda value: isinstance(value, (list, tuple, np.ndarray))).any():
+                        df["label"] = df["label"].map(_single_label)
+                        df = df.dropna(subset=["label"])
                         
                 result[split_name] = df
             except FileNotFoundError:
@@ -570,20 +585,20 @@ def list_datasets(category: Optional[str] = None) -> Dict[str, DatasetInfo]:
 
 
 # Convenience functions
-def download_dataset(name: str, cache_dir: str = "H:/Lane_cache/datasets", force: bool = False) -> Path:
+def download_dataset(name: str, cache_dir: Union[str, Path] = DATASETS_DIR, force: bool = False) -> Path:
     """Download a single dataset."""
     downloader = DatasetDownloader(cache_dir)
     return downloader.download_dataset(name, force)
 
 
-def load_dataset_splits(name: str, cache_dir: str = "H:/Lane_cache/datasets",
+def load_dataset_splits(name: str, cache_dir: Union[str, Path] = DATASETS_DIR,
                         max_length: int = 512) -> Dict[str, pd.DataFrame]:
     """Load all splits of a dataset."""
     loader = DatasetLoader(cache_dir, max_length)
     return loader.load_dataset(name)
 
 
-def download_all_lane(cache_dir: str = "H:/Lane_cache/datasets", force: bool = False) -> Dict[str, Path]:
+def download_all_lane(cache_dir: Union[str, Path] = DATASETS_DIR, force: bool = False) -> Dict[str, Path]:
     """Download all LANE paper datasets."""
     downloader = DatasetDownloader(cache_dir)
     return downloader.download_all_lane_datasets(force)

@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from lane_lab.data.datasets import load_dataset_splits
 from lane_lab.data.noise import make_noisy_labels
 from lane_lab.models.classic import ClassicTextClassifier, ALL_MODEL_CONFIGS
+from lane_lab.utils.paths import RESULTS_DIR
 from sklearn.model_selection import train_test_split
 from joblib import Parallel, delayed
 
@@ -74,8 +75,7 @@ FAST_MODELS = ['naive_bayes', 'logistic_regression', 'linear_svm', 'random_fores
 ALL_NOISE_TYPES = ['paper_shuffle', 'symmetric', 'asymmetric', 'ordinal', 'centroid', 'emotion_wheel']
 
 # Output directory
-OUTPUT_DIR = Path(__file__).parent.parent / "cpu_results"
-OUTPUT_DIR.mkdir(exist_ok=True)
+OUTPUT_DIR = RESULTS_DIR / "classic"
 
 
 # ============================================================

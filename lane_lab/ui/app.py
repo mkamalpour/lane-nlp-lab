@@ -1,728 +1,269 @@
-"""
-Comprehensive Gradio UI for LANE Lab.
-Multi-tab interface for dataset analysis, training, experiments, and results.
-"""
+"""Gradio workbench for cached text datasets and label-noise experiments."""
+
 import gradio as gr
-import pandas as pd
 import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
-import plotly.express as px
-from plotly.subplots import make_subplots
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
-from dataclasses import asdict
-import json
-import logging
+from sklearn.metrics import confusion_matrix
 
-logger = logging.getLogger(__name__)
+from lane_lab.data.audit import audit_splits
+from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
+from lane_lab.data.noise import make_noisy_labels
+from lane_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
+from lane_lab.models.lane import LANEConfig, run_lane_experiment
+from lane_lab.utils.paths import DATASETS_DIR
 
+DATASETS = ("sst5", "goemotions", "agnews", "dbpedia", "imdb", "yahoo", "yelp")
+NOISE = [("Paper shuffle", "paper_shuffle"), ("Symmetric flips", "symmetric")]
+VARIANTS = {"ce": "Cross-entropy reference", "lane": "Local LANE",
+            "lane_sim": "LANE without semantic margins", "lane_alm": "LANE without ALM weighting"}
 
-# Theme and CSS
 CSS = """
-.lane-container { max-width: 1600px !important; margin: 0 auto !important; }
-.lane-header { 
-    background: linear-gradient(135deg, #1e3a5f 0%, #2c5f7c 100%);
-    border-radius: 12px; padding: 24px; margin-bottom: 16px;
-    border: 1px solid #3a7a9a; color: #e8f4f8;
+.gradio-container { max-width: 1280px !important; margin: auto !important; }
+#masthead {
+    background: #101d2c; padding: 28px clamp(20px, 5vw, 56px);
+    border-radius: 12px; border-left: 5px solid #e8ba6e; margin-bottom: 12px;
 }
-.lane-header h1 { margin: 0 0 8px 0; font-size: 2.2rem; font-weight: 700; }
-.lane-header p { margin: 0; opacity: 0.9; }
-.lane-tab { padding: 16px 0; }
-.lane-section { 
-    background: #f8fafc; border-radius: 8px; padding: 16px; margin-bottom: 16px;
-    border: 1px solid #e2e8f0;
+#masthead h1 {
+    color: #f7f1e7; font: 600 clamp(2.4rem, 6vw, 4rem)/1 Georgia, serif;
+    letter-spacing: -.055em; margin: 0 0 12px;
 }
-.lane-section h3 { margin-top: 0; color: #1e3a5f; }
-.lane-metric { 
-    background: white; border-radius: 8px; padding: 16px; 
-    border: 1px solid #e2e8f0; text-align: center;
-}
-.lane-metric-value { font-size: 2rem; font-weight: 700; color: #1e3a5f; }
-.lane-metric-label { font-size: 0.85rem; color: #64748b; text-transform: uppercase; }
-.lane-status-ok { color: #059669; font-weight: 600; }
-.lane-status-warn { color: #d97706; font-weight: 600; }
-.lane-status-error { color: #dc2626; font-weight: 600; }
-.gradio-container { font-family: 'Inter', 'Segoe UI', system-ui, sans-serif !important; }
+#masthead p { margin: 0; color: #c9d4e0; font-size: 15px; }
+.workbench-controls { padding: 14px; border: 1px solid var(--border-color-primary); }
 """
 
 
-def create_header():
-    """Create the main header."""
-    return gr.HTML("""
-    <div class="lane-header">
-        <h1>🔬 LANE Lab</h1>
-        <p>Learning with Noisy Labels Using Label-Aware Margins — Comprehensive NLP Toolkit</p>
-        <div style="display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap;">
-            <span style="background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
-                📊 10+ Datasets
-            </span>
-            <span style="background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
-                🤖 15+ Models
-            </span>
-            <span style="background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
-                ⚡ GPU Optimized
-            </span>
-            <span style="background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 20px; font-size: 0.85rem;">
-                📈 Full Tracking
-            </span>
-        </div>
-    </div>
-    """)
+def _load_dataset(dataset):
+    info = get_dataset_info(dataset)
+    try:
+        splits = load_dataset_splits(dataset, cache_dir=str(DATASETS_DIR))
+        if "train" not in splits:
+            raise ValueError(f"{info.name} has no cached training split.")
+        reports = audit_splits(splits)
+    except (OSError, KeyError, ValueError) as exc:
+        raise gr.Error(str(exc)) from exc
+
+    options = list(reports)
+    counts = " · ".join(f"{key}: {len(frame):,}" for key, frame in splits.items())
+    preview = splits["train"][["text", "label"]].head(12)
+    return (
+        {"dataset": dataset, "splits": splits, "reports": reports},
+        f"**{info.name}** · {counts}",
+        gr.update(choices=options, value=options[0]), reports[options[0]], preview,
+    )
 
 
-def create_dataset_tab():
-    """Dataset management and analysis tab."""
-    with gr.Tab("📊 Datasets", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Dataset Manager")
-                
-                dataset_category = gr.Dropdown(
-                    choices=["LANE Paper Datasets", "GLUE Benchmark", "Other NLP Datasets", "All"],
-                    value="LANE Paper Datasets",
-                    label="Category"
-                )
-                
-                dataset_dropdown = gr.Dropdown(
-                    choices=[],
-                    label="Select Dataset",
-                    allow_custom_value=True
-                )
-                
-                refresh_btn = gr.Button("🔄 Refresh", variant="secondary")
-                download_btn = gr.Button("⬇️ Download", variant="primary")
-                load_btn = gr.Button("📂 Load for Analysis", variant="secondary")
-                
-                gr.Markdown("### Dataset Info")
-                dataset_info = gr.Markdown("Select a dataset to see details.")
-                
-                gr.Markdown("### Cache Status")
-                cache_status = gr.Markdown("Checking cache...")
-                cache_stats = gr.Dataframe(
-                    headers=["Metric", "Value"],
-                    label="Cache Statistics",
-                    interactive=False
-                )
-                
-            with gr.Column(scale=2):
-                gr.Markdown("### Dataset Preview")
-                
-                with gr.Tabs():
-                    with gr.Tab("Samples"):
-                        sample_table = gr.Dataframe(
-                            label="Sample Data",
-                            interactive=False,
-                            wrap=True
-                        )
-                    
-                    with gr.Tab("Statistics"):
-                        stats_plot = gr.Plot(label="Label Distribution")
-                        stats_table = gr.Dataframe(label="Split Statistics", interactive=False)
-                    
-                    with gr.Tab("Text Analysis"):
-                        text_len_plot = gr.Plot(label="Text Length Distribution")
-                        vocab_plot = gr.Plot(label="Vocabulary Stats")
-                        text_stats = gr.Dataframe(label="Text Statistics", interactive=False)
-                
-                download_log = gr.Textbox(label="Download Log", lines=6, interactive=False)
-                
-    return {
-        "dataset_category": dataset_category,
-        "dataset_dropdown": dataset_dropdown,
-        "refresh_btn": refresh_btn,
-        "download_btn": download_btn,
-        "load_btn": load_btn,
-        "dataset_info": dataset_info,
-        "cache_status": cache_status,
-        "cache_stats": cache_stats,
-        "sample_table": sample_table,
-        "stats_plot": stats_plot,
-        "stats_table": stats_table,
-        "text_len_plot": text_len_plot,
-        "vocab_plot": vocab_plot,
-        "text_stats": text_stats,
-        "download_log": download_log,
-    }
+def _show_report(state, report):
+    return state["reports"].get(report) if state and report else None
 
 
-def create_noise_tab():
-    """Noise injection and analysis tab."""
-    with gr.Tab("🔀 Noise Injection", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Noise Configuration")
-                
-                noise_type = gr.Dropdown(
-                    choices=[
-                        ("Paper Shuffle (LANE)", "paper_shuffle"),
-                        ("Symmetric Flip", "symmetric"),
-                        ("Asymmetric Flip", "asymmetric"),
-                        ("Ordinal (SST-5)", "ordinal"),
-                        ("Centroid-based", "centroid"),
-                        ("Emotion Wheel (GoEmotions)", "emotion_wheel"),
-                    ],
-                    value="paper_shuffle",
-                    label="Noise Type"
-                )
-                
-                noise_rate = gr.Slider(0, 1, value=0.2, step=0.05, label="Noise Rate")
-                noise_seed = gr.Number(value=42, label="Random Seed", precision=0)
-                
-                with gr.Accordion("Advanced Parameters", open=False):
-                    gamma = gr.Slider(0, 5, value=1.0, step=0.1, label="Gamma (Ordinal/Emotion)")
-                    tau = gr.Slider(0.01, 1, value=0.05, step=0.01, label="Tau (Centroid)")
-                
-                apply_noise_btn = gr.Button("🎯 Apply Noise", variant="primary")
-                reset_noise_btn = gr.Button("↩️ Reset to Clean", variant="secondary")
-                
-                gr.Markdown("### Noise Analysis")
-                transition_matrix = gr.Plot(label="Transition Matrix")
-                noise_stats = gr.Dataframe(label="Per-Class Noise Rates", interactive=False)
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### Before/After Comparison")
-                
-                before_after_table = gr.Dataframe(
-                    label="Label Changes",
-                    interactive=False,
-                    wrap=True
-                )
-                
-                noise_dist_plot = gr.Plot(label="Noise Distribution")
-                
-                gr.Markdown("### Paper Noise Settings")
-                paper_noise_table = gr.Dataframe(
-                    label="Paper Configurations",
-                    interactive=False
-                )
-                
-    return {
-        "noise_type": noise_type,
-        "noise_rate": noise_rate,
-        "noise_seed": noise_seed,
-        "gamma": gamma,
-        "tau": tau,
-        "apply_noise_btn": apply_noise_btn,
-        "reset_noise_btn": reset_noise_btn,
-        "transition_matrix": transition_matrix,
-        "noise_stats": noise_stats,
-        "before_after_table": before_after_table,
-        "noise_dist_plot": noise_dist_plot,
-        "paper_noise_table": paper_noise_table,
-    }
+def _training_data(state, dataset, method, rate, seed):
+    if state is None or state["dataset"] != dataset:
+        raise gr.Error("Load the selected dataset in Dataset audit first.")
+    if seed is None:
+        raise gr.Error("Enter a seed.")
+    splits = {}
+    for key, raw in state["splits"].items():
+        frame = raw[["text", "label"]].dropna().copy()
+        frame["text"] = frame["text"].astype(str).str.strip()
+        splits[key] = frame[frame["text"].ne("")].reset_index(drop=True)
+    if "test" not in splits or splits["test"].empty:
+        raise gr.Error("A non-empty test split is required.")
+
+    train = splits["train"]
+    validation = splits.get("validation", splits.get("val"))
+    if validation is None:
+        generator = np.random.default_rng(int(seed))
+        validation_rows = []
+        for indices in train.groupby("label", sort=False).indices.values():
+            if len(indices) > 1:
+                take = min(len(indices) - 1, max(1, round(0.15 * len(indices))))
+                validation_rows.extend(generator.choice(indices, size=take, replace=False))
+        validation = train.loc[sorted(validation_rows)]
+        train = train.drop(validation_rows)
+    if validation.empty:
+        raise gr.Error("A non-empty validation split is required.")
+
+    classes = sorted(train["label"].unique(), key=lambda label: (type(label).__name__, label))
+    if len(classes) < 2:
+        raise gr.Error("Training requires at least two classes.")
+    label_map = {label: index for index, label in enumerate(classes)}
+    class_names = get_dataset_info(dataset).class_names
+    names = []
+    for label in classes:
+        if class_names and isinstance(label, (int, np.integer)) and 0 <= label < len(class_names):
+            names.append(class_names[label])
+        else:
+            names.append(str(label))
+
+    data = []
+    for frame in (train, validation, splits["test"]):
+        labels = frame["label"].map(label_map)
+        if labels.isna().any():
+            raise gr.Error("A held-out split contains labels missing from the training split.")
+        data.append((frame["text"].tolist(), labels.to_numpy(dtype=int)))
+    train_text, train_labels = data[0]
+    noisy, realized = make_noisy_labels(train_text, train_labels, len(names), method, rate / 100, int(seed))
+    return data, names, noisy, realized
 
 
-def create_classic_tab():
-    """Classic ML models tab."""
-    with gr.Tab("📈 Classic ML", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Model Selection")
-                
-                model_group = gr.CheckboxGroup(
-                    choices=[
-                        "Naive Bayes", "Logistic Regression", "Logistic Regression (SAGA)",
-                        "Linear SVM", "SGD SVM", "KNN", 
-                        "Decision Tree", "Random Forest",
-                        "XGBoost (GPU)", "LightGBM (GPU)", "CatBoost (GPU)"
-                    ],
-                    value=["Naive Bayes", "Logistic Regression", "Linear SVM"],
-                    label="Models to Train"
-                )
-                
-                tfidf_config = gr.Accordion("TF-IDF Configuration", open=False)
-                with tfidf_config:
-                    ngram_min = gr.Number(value=1, label="Min N-gram", precision=0)
-                    ngram_max = gr.Number(value=2, label="Max N-gram", precision=0)
-                    max_features = gr.Number(value=50000, label="Max Features", precision=0)
-                    min_df = gr.Number(value=1, label="Min Document Freq", precision=0)
-                    sublinear_tf = gr.Checkbox(value=True, label="Sublinear TF")
-                
-                tune_hparams = gr.Checkbox(value=True, label="Tune Hyperparameters")
-                cv_folds = gr.Number(value=3, label="CV Folds", precision=0)
-                
-                gr.Markdown("### Experiment Settings")
-                noise_rates = gr.Textbox(value="0, 0.1, 0.2, 0.4", label="Noise Rates (comma-separated)")
-                seeds = gr.Textbox(value="0, 1, 2", label="Seeds (comma-separated)")
-                
-                run_classic_btn = gr.Button("🚀 Run Classic Baselines", variant="primary", size="lg")
-                stop_classic_btn = gr.Button("⏹️ Stop", variant="secondary")
-                
-            with gr.Column(scale=2):
-                gr.Markdown("### Results")
-                
-                classic_progress = gr.Textbox(label="Progress", lines=8, interactive=False)
-                
-                with gr.Tabs():
-                    with gr.Tab("Summary Table"):
-                        classic_summary = gr.Dataframe(
-                            label="Results Summary (Mean ± SD)",
-                            interactive=False
-                        )
-                    
-                    with gr.Tab("Detailed Results"):
-                        classic_detailed = gr.Dataframe(
-                            label="All Runs",
-                            interactive=False
-                        )
-                    
-                    with gr.Tab("Visualization"):
-                        classic_plot = gr.Plot(label="Performance vs Noise")
-                    
-                    with gr.Tab("Confusion Matrices"):
-                        classic_cm_plot = gr.Plot(label="Confusion Matrices")
-                        
-    return {
-        "model_group": model_group,
-        "ngram_min": ngram_min,
-        "ngram_max": ngram_max,
-        "max_features": max_features,
-        "min_df": min_df,
-        "sublinear_tf": sublinear_tf,
-        "tune_hparams": tune_hparams,
-        "cv_folds": cv_folds,
-        "noise_rates": noise_rates,
-        "seeds": seeds,
-        "run_classic_btn": run_classic_btn,
-        "stop_classic_btn": stop_classic_btn,
-        "classic_progress": classic_progress,
-        "classic_summary": classic_summary,
-        "classic_detailed": classic_detailed,
-        "classic_plot": classic_plot,
-        "classic_cm_plot": classic_cm_plot,
-    }
+def _heatmap(actual, predicted, names, horizontal, vertical):
+    matrix = confusion_matrix(actual, predicted, labels=range(len(names)))
+    result = go.Figure(go.Heatmap(
+        z=matrix.tolist(), x=names, y=names, colorscale="Cividis",
+        hovertemplate=f"{horizontal}: %{{x}}<br>{vertical}: %{{y}}<br>Rows: %{{z}}<extra></extra>",
+    ))
+    result.update_layout(xaxis_title=horizontal, yaxis_title=vertical, height=440,
+                         margin=dict(l=20, r=20, t=16, b=20))
+    result.update_yaxes(autorange="reversed")
+    return result
 
 
-def create_neural_tab():
-    """Neural models tab."""
-    with gr.Tab("🧠 Neural Models", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Model Architecture")
-                
-                neural_model = gr.Dropdown(
-                    choices=[
-                        ("LSTM", "lstm"),
-                        ("GRU", "gru"),
-                        ("RNN", "rnn"),
-                        ("CNN (Kim 2014)", "cnn"),
-                        ("MLP (FastText-style)", "mlp"),
-                        ("Self-Attention", "self_attention"),
-                    ],
-                    value="lstm",
-                    label="Model Type"
-                )
-                
-                with gr.Accordion("Architecture Parameters", open=True):
-                    embed_dim = gr.Number(value=128, label="Embedding Dim", precision=0)
-                    hidden_dim = gr.Number(value=256, label="Hidden Dim", precision=0)
-                    num_layers = gr.Number(value=2, label="Num Layers", precision=0)
-                    dropout = gr.Slider(0, 0.5, value=0.3, step=0.05, label="Dropout")
-                    bidirectional = gr.Checkbox(value=True, label="Bidirectional")
-                    max_length = gr.Number(value=256, label="Max Sequence Length", precision=0)
-                
-                gr.Markdown("### Training Configuration")
-                epochs = gr.Number(value=10, label="Epochs", precision=0)
-                batch_size = gr.Number(value=32, label="Batch Size", precision=0)
-                learning_rate = gr.Number(value=2e-3, label="Learning Rate")
-                weight_decay = gr.Number(value=0.01, label="Weight Decay")
-                
-                with gr.Accordion("Advanced Training", open=False):
-                    mixed_precision = gr.Checkbox(value=True, label="Mixed Precision (FP16)")
-                    grad_accum = gr.Number(value=1, label="Gradient Accumulation", precision=0)
-                    max_grad_norm = gr.Number(value=1.0, label="Max Grad Norm")
-                    lr_scheduler = gr.Dropdown(
-                        choices=["linear", "cosine", "constant"],
-                        value="linear",
-                        label="LR Scheduler"
-                    )
-                    warmup_ratio = gr.Slider(0, 0.5, value=0.1, step=0.05, label="Warmup Ratio")
-                    early_stop_patience = gr.Number(value=5, label="Early Stop Patience", precision=0)
-                
-                gr.Markdown("### Hardware")
-                device = gr.Dropdown(
-                    choices=[("Auto", "auto"), ("CUDA", "cuda"), ("CPU", "cpu")],
-                    value="auto",
-                    label="Device"
-                )
-                
-                run_neural_btn = gr.Button("🚀 Train Neural Model", variant="primary", size="lg")
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### Training Monitor")
-                
-                neural_progress = gr.Textbox(label="Training Log", lines=12, interactive=False)
-                
-                with gr.Tabs():
-                    with gr.Tab("Loss Curves"):
-                        loss_plot = gr.Plot(label="Training/Validation Loss")
-                    
-                    with gr.Tab("Metrics"):
-                        metrics_plot = gr.Plot(label="Metrics over Epochs")
-                    
-                    with gr.Tab("Final Results"):
-                        neural_results = gr.Dataframe(label="Test Metrics", interactive=False)
-                        neural_cm = gr.Plot(label="Confusion Matrix")
-                        
-    return {
-        "neural_model": neural_model,
-        "embed_dim": embed_dim,
-        "hidden_dim": hidden_dim,
-        "num_layers": num_layers,
-        "dropout": dropout,
-        "bidirectional": bidirectional,
-        "max_length": max_length,
-        "epochs": epochs,
-        "batch_size": batch_size,
-        "learning_rate": learning_rate,
-        "weight_decay": weight_decay,
-        "mixed_precision": mixed_precision,
-        "grad_accum": grad_accum,
-        "max_grad_norm": max_grad_norm,
-        "lr_scheduler": lr_scheduler,
-        "warmup_ratio": warmup_ratio,
-        "early_stop_patience": early_stop_patience,
-        "device": device,
-        "run_neural_btn": run_neural_btn,
-        "neural_progress": neural_progress,
-        "loss_plot": loss_plot,
-        "metrics_plot": metrics_plot,
-        "neural_results": neural_results,
-        "neural_cm": neural_cm,
-    }
+def _preview_noise(state, dataset, method, rate, seed):
+    data, names, noisy, realized = _training_data(state, dataset, method, rate, seed)
+    clean = data[0][1]
+    return (
+        f"**{get_dataset_info(dataset).name}** · Seed {int(seed)} · "
+        f"{int(np.count_nonzero(clean != noisy)):,} / {len(clean):,} training labels "
+        f"changed ({realized:.1%} observed, {rate:g}% requested).",
+        _heatmap(clean, noisy, names, "Assigned label", "Original label"),
+    )
 
 
-def create_lane_tab():
-    """LANE algorithm tab."""
-    with gr.Tab("🎯 LANE Algorithm", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### LANE Configuration")
-                
-                lane_variant = gr.Dropdown(
-                    choices=[
-                        ("LANE (Full)", "lane"),
-                        ("LANE-Sim (AUM weights)", "lane_sim"),
-                        ("LANE-ALM (No weighting)", "lane_alm"),
-                        ("AUM-Drop (Simplified)", "aum_drop"),
-                        ("Cross-Entropy Baseline", "ce"),
-                    ],
-                    value="lane",
-                    label="Variant"
-                )
-                
-                lane_backbone = gr.Dropdown(
-                    choices=[
-                        ("LSTM", "lstm"),
-                        ("GRU", "gru"),
-                        ("CNN", "cnn"),
-                        ("Self-Attention", "self_attention"),
-                    ],
-                    value="lstm",
-                    label="Backbone"
-                )
-                
-                with gr.Accordion("LANE-Specific Parameters", open=True):
-                    weight_fn = gr.Dropdown(
-                        choices=[("Gaussian (Paper)", "gauss"), ("Sigmoid", "sigmoid"), ("Linear", "linear")],
-                        value="gauss",
-                        label="Weight Function"
-                    )
-                    sim_source = gr.Dropdown(
-                        choices=[("Learned (Paper)", "learned"), ("Centroid", "centroid"), ("Uniform", "uniform")],
-                        value="learned",
-                        label="Similarity Source"
-                    )
-                    stat_scope = gr.Dropdown(
-                        choices=[("Batch", "batch"), ("Epoch", "epoch"), ("Historical", "historical")],
-                        value="batch",
-                        label="ALM Statistics Scope"
-                    )
-                    aug_factor = gr.Number(value=1, label="Augmented Copies", precision=0)
-                    temperature = gr.Number(value=0.1, label="Contrastive Temperature")
-                    scl_weight = gr.Number(value=1.0, label="Contrastive Weight")
-                    w_min = gr.Number(value=0.05, label="Weight Floor")
-                    warmup_epochs = gr.Number(value=0, label="Warmup Epochs", precision=0)
-                    aum_drop_after = gr.Number(value=2, label="AUM Drop After Epoch", precision=0)
-                
-                gr.Markdown("### Shared Training Config")
-                lane_epochs = gr.Number(value=10, label="Epochs", precision=0)
-                lane_batch_size = gr.Number(value=32, label="Batch Size", precision=0)
-                lane_lr = gr.Number(value=2e-3, label="Learning Rate")
-                lane_device = gr.Dropdown(
-                    choices=[("Auto", "auto"), ("CUDA", "cuda"), ("CPU", "cpu")],
-                    value="auto",
-                    label="Device"
-                )
-                
-                run_lane_btn = gr.Button("🚀 Run LANE", variant="primary", size="lg")
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### LANE Training Monitor")
-                
-                lane_progress = gr.Textbox(label="Training Log", lines=12, interactive=False)
-                
-                with gr.Tabs():
-                    with gr.Tab("Training Curves"):
-                        lane_history_plot = gr.Plot(label="Training History")
-                    
-                    with gr.Tab("ALM Analysis"):
-                        alm_plot = gr.Plot(label="ALM Distribution")
-                        alm_weights_plot = gr.Plot(label="Sample Weights")
-                    
-                    with gr.Tab("Results"):
-                        lane_results = gr.Dataframe(label="Test Metrics", interactive=False)
-                        lane_cm = gr.Plot(label="Confusion Matrix")
-                        
-    return {
-        "lane_variant": lane_variant,
-        "lane_backbone": lane_backbone,
-        "weight_fn": weight_fn,
-        "sim_source": sim_source,
-        "stat_scope": stat_scope,
-        "aug_factor": aug_factor,
-        "temperature": temperature,
-        "scl_weight": scl_weight,
-        "w_min": w_min,
-        "warmup_epochs": warmup_epochs,
-        "aum_drop_after": aum_drop_after,
-        "lane_epochs": lane_epochs,
-        "lane_batch_size": lane_batch_size,
-        "lane_lr": lane_lr,
-        "lane_device": lane_device,
-        "run_lane_btn": run_lane_btn,
-        "lane_progress": lane_progress,
-        "lane_history_plot": lane_history_plot,
-        "alm_plot": alm_plot,
-        "alm_weights_plot": alm_weights_plot,
-        "lane_results": lane_results,
-        "lane_cm": lane_cm,
-    }
+def _metric_table(metrics):
+    keys = [("accuracy", "Accuracy"), ("macro_f1", "Macro F1"), ("weighted_f1", "Weighted F1")]
+    return pd.DataFrame([
+        {"Metric": name, "Score": float(metrics[key])} for key, name in keys if key in metrics
+    ])
 
 
-def create_experiment_tab():
-    """Experiment runner and comparison tab."""
-    with gr.Tab("🧪 Experiments", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Experiment Configuration")
-                
-                exp_name = gr.Textbox(value="lane_experiment", label="Experiment Name")
-                exp_description = gr.Textbox(label="Description", lines=2)
-                
-                gr.Markdown("### Comparison Settings")
-                compare_models = gr.CheckboxGroup(
-                    choices=[
-                        "CE Baseline", "LANE", "LANE-Sim", "LANE-ALM", "AUM-Drop",
-                        "Naive Bayes", "Logistic Regression", "Linear SVM",
-                        "XGBoost", "LightGBM", "LSTM", "GRU", "CNN"
-                    ],
-                    value=["CE Baseline", "LANE", "Logistic Regression"],
-                    label="Models to Compare"
-                )
-                
-                compare_noise_rates = gr.Textbox(value="0, 0.2, 0.4", label="Noise Rates")
-                compare_seeds = gr.Textbox(value="0, 1, 2, 3, 4", label="Seeds")
-                compare_noise_type = gr.Dropdown(
-                    choices=["paper_shuffle", "symmetric", "ordinal", "centroid", "emotion_wheel"],
-                    value="paper_shuffle",
-                    label="Noise Type"
-                )
-                
-                gr.Markdown("### Tracking")
-                track_with = gr.Dropdown(
-                    choices=["Local", "Weights & Biases", "MLflow"],
-                    value="Local",
-                    label="Tracking Backend"
-                )
-                
-                run_experiment_btn = gr.Button("🚀 Run Experiment", variant="primary", size="lg")
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### Experiment Progress")
-                exp_progress = gr.Textbox(label="Progress Log", lines=10, interactive=False)
-                
-                gr.Markdown("### Results Comparison")
-                
-                with gr.Tabs():
-                    with gr.Tab("Leaderboard"):
-                        leaderboard = gr.Dataframe(label="Model Rankings", interactive=False)
-                    
-                    with gr.Tab("Noise Robustness"):
-                        robustness_plot = gr.Plot(label="Performance vs Noise Rate")
-                    
-                    with gr.Tab("Statistical Significance"):
-                        significance_plot = gr.Plot(label="Pairwise Comparisons")
-                    
-                    with gr.Tab("Paper Comparison"):
-                        paper_comparison = gr.Dataframe(label="vs Paper Results", interactive=False)
-                        
-    return {
-        "exp_name": exp_name,
-        "exp_description": exp_description,
-        "compare_models": compare_models,
-        "compare_noise_rates": compare_noise_rates,
-        "compare_seeds": compare_seeds,
-        "compare_noise_type": compare_noise_type,
-        "track_with": track_with,
-        "run_experiment_btn": run_experiment_btn,
-        "exp_progress": exp_progress,
-        "leaderboard": leaderboard,
-        "robustness_plot": robustness_plot,
-        "significance_plot": significance_plot,
-        "paper_comparison": paper_comparison,
-    }
+def _run_summary(dataset, model, method, rate, realized, seed):
+    method_name = {value: name for name, value in NOISE}[method]
+    return (
+        f"**{get_dataset_info(dataset).name} · {model}** · Seed {int(seed)} · "
+        f"{method_name} ({realized:.1%} changed, {rate:g}% requested)"
+    )
 
 
-def create_results_tab():
-    """Results management and export tab."""
-    with gr.Tab("📁 Results", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Experiment History")
-                
-                refresh_results = gr.Button("🔄 Refresh", variant="secondary")
-                
-                experiment_list = gr.Dataframe(
-                    label="Saved Experiments",
-                    headers=["ID", "Name", "Dataset", "Model", "Best Metric", "Time", "Status"],
-                    interactive=False
-                )
-                
-                gr.Markdown("### Actions")
-                load_exp_btn = gr.Button("📂 Load Experiment", variant="primary")
-                export_exp_btn = gr.Button("📤 Export", variant="secondary")
-                delete_exp_btn = gr.Button("🗑️ Delete", variant="stop")
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### Experiment Details")
-                
-                exp_detail = gr.Markdown("Select an experiment to view details.")
-                
-                with gr.Tabs():
-                    with gr.Tab("Config"):
-                        exp_config = gr.Code(label="Configuration", language="json")
-                    
-                    with gr.Tab("Metrics"):
-                        exp_metrics = gr.Dataframe(label="Metrics", interactive=False)
-                    
-                    with gr.Tab("History"):
-                        exp_history = gr.Plot(label="Training History")
-                    
-                    with gr.Tab("Artifacts"):
-                        exp_artifacts = gr.File(label="Download Artifacts")
-                        
-    return {
-        "refresh_results": refresh_results,
-        "experiment_list": experiment_list,
-        "load_exp_btn": load_exp_btn,
-        "export_exp_btn": export_exp_btn,
-        "delete_exp_btn": delete_exp_btn,
-        "exp_detail": exp_detail,
-        "exp_config": exp_config,
-        "exp_metrics": exp_metrics,
-        "exp_history": exp_history,
-        "exp_artifacts": exp_artifacts,
-    }
+def _run_classic(state, dataset, method, rate, seed, model, tune):
+    data, names, noisy, realized = _training_data(state, dataset, method, rate, seed)
+    (train_x, _), (val_x, val_y), (test_x, test_y) = data
+    try:
+        classifier = ClassicTextClassifier(model)
+        classifier.fit(train_x, noisy, val_x, val_y, tune=tune)
+        metrics = classifier.evaluate(test_x, test_y)
+        predictions = classifier.predict(test_x)
+    except ValueError as exc:
+        raise gr.Error(str(exc)) from exc
+    return (
+        _run_summary(dataset, CLASSIC_MODEL_CONFIGS[model].name, method, rate, realized, seed),
+        _metric_table(metrics),
+        _heatmap(test_y, predictions, names, "Predicted label", "Test label"),
+    )
 
 
-def create_analysis_tab():
-    """Dataset analysis and exploration tab."""
-    with gr.Tab("🔍 Analysis", elem_classes=["lane-tab"]):
-        with gr.Row():
-            with gr.Column(scale=1):
-                gr.Markdown("### Analysis Tools")
-                
-                analysis_type = gr.Dropdown(
-                    choices=[
-                        "Label Distribution",
-                        "Text Length Analysis",
-                        "Vocabulary Analysis",
-                        "Class Similarity (Centroids)",
-                        "Noise Transition Analysis",
-                        "Embedding Visualization (t-SNE/UMAP)",
-                        "Dataset Difficulty Analysis",
-                        "Paper Reproduction Check",
-                    ],
-                    value="Label Distribution",
-                    label="Analysis Type"
-                )
-                
-                run_analysis_btn = gr.Button("🔬 Run Analysis", variant="primary")
-                
-                gr.Markdown("### Quick Stats")
-                quick_stats = gr.Dataframe(label="Dataset Statistics", interactive=False)
-                
-            with gr.Column(scale=1):
-                gr.Markdown("### Analysis Results")
-                
-                analysis_plot = gr.Plot(label="Visualization")
-                analysis_table = gr.Dataframe(label="Results", interactive=False)
-                analysis_text = gr.Markdown("")
-                
-    return {
-        "analysis_type": analysis_type,
-        "run_analysis_btn": run_analysis_btn,
-        "quick_stats": quick_stats,
-        "analysis_plot": analysis_plot,
-        "analysis_table": analysis_table,
-        "analysis_text": analysis_text,
-    }
+def _run_lane(state, dataset, method, rate, seed, variant, backbone, epochs, batch_size, device):
+    data, names, noisy, realized = _training_data(state, dataset, method, rate, seed)
+    (train_x, train_y), (val_x, val_y), (test_x, test_y) = data
+    config = LANEConfig(
+        variant=variant, backbone=backbone, epochs=int(epochs), batch_size=int(batch_size),
+        learning_rate=2e-5 if backbone == "bert-base-uncased" else 2e-3,
+        num_classes=len(names), seed=int(seed), device=device, stat_scope="historical", max_length=128,
+    )
+    try:
+        result = run_lane_experiment(
+            config, train_x, train_y, val_x, val_y, test_x, test_y, noisy, None, names
+        )
+    except (ValueError, RuntimeError) as exc:
+        raise gr.Error(str(exc)) from exc
+    return (
+        _run_summary(dataset, f"{VARIANTS[variant]} ({backbone})", method, rate, realized, seed),
+        _metric_table(result["test_metrics"]),
+        pd.DataFrame(result["history"]),
+    )
 
 
 def build_ui():
-    """Build the complete Gradio UI."""
-    with gr.Blocks(
-        title="LANE Lab - NLP Toolkit",
-        theme=gr.themes.Soft(
-            primary_hue="blue",
-            secondary_hue="slate",
-            neutral_hue="slate",
-            font=["Inter", "system-ui", "sans-serif"],
-            font_mono=["JetBrains Mono", "Fira Code", "monospace"],
-        ),
-        css=CSS,
-        elem_classes=["lane-container"]
-    ) as demo:
-        # Header
-        create_header()
-        
-        # State
-        state = gr.State({
-            "dataset": None,
-            "data_splits": None,
-            "clean_labels": None,
-            "noisy_labels": None,
-            "noise_info": None,
-            "class_names": None,
-            "current_experiment": None,
-        })
-        
-        # Main tabs
+    """Build the workbench and bind controls to their backend."""
+    theme = gr.themes.Soft(primary_hue="amber", secondary_hue="slate", neutral_hue="slate",
+                           font=["system-ui", "sans-serif"])
+    with gr.Blocks(title="LANE Lab", theme=theme, css=CSS) as demo:
+        state = gr.State(None)
+        gr.HTML(
+            '<header id="masthead"><h1>LANE Lab</h1>'
+            '<p>Text dataset audits, classification, and label-noise experiments</p></header>'
+        )
+        with gr.Row(elem_classes=["workbench-controls"]):
+            dataset = gr.Dropdown(
+                choices=[(get_dataset_info(key).name, key) for key in DATASETS],
+                value="sst5", label="Cached dataset",
+            )
+            method = gr.Dropdown(NOISE, value="paper_shuffle", label="Training noise")
+            rate = gr.Slider(0, 100, value=20, step=1, label="Requested noise (%)")
+            seed = gr.Number(value=42, minimum=0, maximum=2**32 - 1, precision=0, label="Seed")
+        dataset_status = gr.Markdown("Load a cached dataset to start.")
+
         with gr.Tabs():
-            dataset_ui = create_dataset_tab()
-            noise_ui = create_noise_tab()
-            classic_ui = create_classic_tab()
-            neural_ui = create_neural_tab()
-            lane_ui = create_lane_tab()
-            experiment_ui = create_experiment_tab()
-            results_ui = create_results_tab()
-            analysis_ui = create_analysis_tab()
-        
-        # Footer
-        gr.HTML("""
-        <div style="text-align: center; padding: 24px; color: #64748b; border-top: 1px solid #e2e8f0; margin-top: 24px;">
-            <p>LANE Lab — Built for the LANE: Learning with Noisy Labels Using Label-Aware Margins paper (ICLR 2026)</p>
-            <p style="font-size: 0.85rem;">Sosea & Caragea | University of Mazandaran NLP Course</p>
-        </div>
-        """)
-        
-    return demo, state, {
-        **dataset_ui, **noise_ui, **classic_ui, **neural_ui,
-        **lane_ui, **experiment_ui, **results_ui, **analysis_ui
-    }
+            with gr.Tab("Dataset audit"):
+                load = gr.Button("Load and audit dataset", variant="primary")
+                report = gr.Dropdown(label="Audit report")
+                report_table = gr.Dataframe(label="Audit results", interactive=False)
+                with gr.Accordion("Training sample", open=False):
+                    preview = gr.Dataframe(interactive=False, wrap=True)
 
+            with gr.Tab("Noise preview"):
+                gr.Markdown("Inspect original and assigned training labels for the current noise settings.")
+                preview_noise = gr.Button("Preview training noise", variant="primary")
+                noise_status = gr.Markdown()
+                noise_plot = gr.Plot(label="Training label transitions")
 
-if __name__ == "__main__":
-    demo, state, components = build_ui()
-    demo.queue().launch(server_port=7860, share=False)
+            with gr.Tab("Classical baselines"):
+                with gr.Row():
+                    classic_model = gr.Dropdown(
+                        [(config.name, key) for key, config in CLASSIC_MODEL_CONFIGS.items()],
+                        value="logistic_regression", label="TF-IDF classifier",
+                    )
+                    tuning = gr.Checkbox(value=False, label="Tune on validation macro F1")
+                classic = gr.Button("Run classical baseline", variant="primary")
+                classic_status = gr.Markdown()
+                classic_metrics = gr.Dataframe(label="Test metrics", interactive=False)
+                classic_plot = gr.Plot(label="Test confusion matrix")
+
+            with gr.Tab("LANE experiments"):
+                gr.Markdown(
+                    "Use the same backbone, data, and seed to compare objectives. These are local "
+                    "runs. A paper comparison also requires matching data, augmentation, and evaluation settings."
+                )
+                with gr.Row():
+                    variant = gr.Dropdown([(name, key) for key, name in VARIANTS.items()],
+                                          value="lane", label="Training objective")
+                    backbone = gr.Dropdown(
+                        [("Bag of words (offline)", "bow"), ("BERT-base (transformer)", "bert-base-uncased")],
+                        value="bow", label="Backbone",
+                    )
+                    epochs = gr.Slider(1, 25, value=3, step=1, label="Epochs")
+                    batch = gr.Slider(8, 128, value=32, step=8, label="Batch size")
+                    device = gr.Dropdown(["auto", "cpu", "cuda"], value="auto", label="Device")
+                lane = gr.Button("Run local LANE experiment", variant="primary")
+                lane_status = gr.Markdown()
+                lane_metrics = gr.Dataframe(label="Test metrics", interactive=False)
+                lane_history = gr.Dataframe(label="Epoch history", interactive=False)
+
+        controls = [state, dataset, method, rate, seed]
+        dataset.input(
+            lambda: (None, "Load the selected dataset in Dataset audit.", gr.update(choices=[], value=None),
+                     None, None),
+            outputs=[state, dataset_status, report, report_table, preview],
+        )
+        load.click(_load_dataset, dataset, [state, dataset_status, report, report_table, preview])
+        report.change(_show_report, [state, report], report_table)
+        preview_noise.click(_preview_noise, controls, [noise_status, noise_plot])
+        classic.click(
+            _run_classic, controls + [classic_model, tuning],
+            [classic_status, classic_metrics, classic_plot],
+        )
+        lane.click(
+            _run_lane, controls + [variant, backbone, epochs, batch, device],
+            [lane_status, lane_metrics, lane_history],
+        )
+    return demo, state, {}

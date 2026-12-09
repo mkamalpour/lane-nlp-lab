@@ -13,6 +13,8 @@ import pandas as pd
 import logging
 import uuid
 
+from lane_lab.utils.paths import RESULTS_DIR
+
 logger = logging.getLogger(__name__)
 
 
@@ -55,7 +57,7 @@ class ExperimentConfig:
     wandb_entity: Optional[str] = None
     
     # Output
-    output_dir: str = "results"
+    output_dir: str = str(RESULTS_DIR)
     save_predictions: bool = True
     save_model: bool = False
     save_confusion_matrix: bool = True

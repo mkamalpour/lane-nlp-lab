@@ -1,63 +1,38 @@
-# LANE Lab
+﻿# LANE Lab
 
-Run reproducible text classification experiments on noisy labels. This NLP assignment project implements the main ideas from [LANE: Learning with Noisy Labels Using Label-Aware Margins](https://openreview.net/pdf?id=PuayLKdrFz) by Tiberiu Sosea and Cornelia Caragea, ICLR 2026.
+A local text classification workbench for auditing datasets, comparing TF-IDF classifiers, and studying learning with noisy labels.
 
-## Run when your environment is ready
-
-Use Python 3.11 or 3.12. From this folder, install `requirements.txt` into your chosen environment, then start the app with `python app.py`. Open http://127.0.0.1:7860. Transformer models download weights on first use unless they are already cached.
-
-On the Windows machine set up with the Conda environment at `H:\Lane_cache\env`, run `powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1` from the project root. The launcher uses the model cache on H: and places Gradio temporary files under the system temporary directory. Pass `cli` followed by CLI arguments to use the same environment for command-line runs. The built-in demo with the bag-of-words backbone runs on CPU without downloading model weights.
-
-| Dataset | Input | Treatment |
-| --- | --- | --- |
-| Demo | Built in | Synthetic text for a quick CPU check |
-| SST-5 | `SST-5.zip` | Five sentiment classes with the supplied train, dev, and test JSONL splits |
-| GoEmotions | `go_emotions.zip` | Supplied simplified Parquet splits, keeping exactly one label per example |
-| Custom CSV | Text and label columns | Seeded split that reserves a training example per class |
-
-Choose either ZIP in the app, paste its local path, or put it under `data/` at the project root. Keep it zipped. Dataset archives and generated results are Git-ignored.
-
-## Assignment workflow
-
-1. **Dataset.** Start with the demo or load SST-5. Review split sizes, training label counts, and sample text.
-2. **Training noise.** Preview the exact corruption that a single neural run uses. The paper's shuffle selects a subset and permutes labels within it. A label can stay the same, so the selected percentage and observed change rate can differ. Held-out labels stay as supplied.
-3. **Classic baselines.** Run TF-IDF models at `0, 0.1, 0.2, 0.4` with seeds `0, 1, 2`. Hyperparameter selection uses validation macro-F1. The export includes accuracy, macro-F1, weighted F1, and confusion counts.
-4. **LANE training.** Train a single CE or LANE run and inspect validation progress, training weights, and the selected model's test confusion matrix.
-5. **Comparisons.** Compare CE, local LANE, and one project variation using the same splits, encoder, noise seeds and model seeds. Run paper-style shuffle at `0, 0.2, 0.4`. Use five seeds and the full splits for a paper-oriented comparison, or record the limits and seeds used for an exploratory sweep.
-6. **Export.** Download a Markdown report, figures, run settings, metrics, confusion data, source fingerprint and split membership. Add your interpretation and assignment discussion.
-
-## Compare with the paper
-
-The project shows the authors' reported means and standard deviations from Tables 2, 3, and 7 beside local results. SST-5 uses **accuracy** and GoEmotions uses **weighted F1** for that comparison. The course exercise separately reports macro-F1. Results in the 20% and 40% paper rows use the requested shuffle rates. Differences from published scores are descriptive and depend on the local backbone, data limits, augmentation, and seed count. The centroid variation estimates training similarities from the labels observed after corruption.
-
-The local method implements the signed label-aware margin, per-example ALM, Gaussian reweighting, auxiliary classifier and label-aware supervised contrastive objective. It uses mean-reduced losses, a normalized projection and configurable temperature, a similarity floor, and deletion/swap augmentation. The paper used two BERT-base encoders and synonym replacement, SwitchOut, and backtranslation. Selecting BERT here retains the local choices. The simplified AUM baseline uses a zero-margin cutoff. GoEmotions uses the single-label subset from the supplied archive. The paper benchmarks ten datasets and more baselines. This app covers the two supplied archives and its listed baselines and variations.
-
-The [authors' linked repository](https://github.com/tsosea2/Label-Aware-Noise-Elimination) was empty when checked. Treat this project as a local implementation for comparison and document any differences in the report.
-
-## Command line
+## Run locally
 
 ```powershell
-python run_cli.py --dataset "SST-5 (zip)" --path "data/SST-5.zip" --noise paper_shuffle --rates 0 0.2 0.4 --seeds 0 1 2 3 4 --backbone bert-base-uncased
+& H:\Lane_cache\env\python.exe app.py
 ```
 
-The default CLI output is `results/cli_results.csv`, with a separate paper-comparison CSV for the two paper datasets.
+Open `http://127.0.0.1:7860`. The app uses the prepared datasets and model caches under `H:\Lane_cache`.
 
-### Assignment runs
+## Codebase
 
-The **Assignment** tab loads either archive, displays hardware availability and local saved-run counts, and downloads the report. To run both supplied datasets from PowerShell, use the same launcher:
+| Area | Where to start | What it does |
+|---|---|---|
+| Workbench | [app.py](app.py), [ui/app.py](lane_lab/ui/app.py) | The entry point configures storage and starts Gradio. The UI manages the selected dataset, displays audits and corruption previews, and calls the classical and LANE training paths. |
+| Dataset loading | [datasets.py](lane_lab/data/datasets.py) | Maps dataset names to source columns and prepared splits. It standardizes text and labels and handles dataset-specific choices such as single-label GoEmotions and Yahoo Answers title-plus-body text. |
+| Audits and label noise | [audit.py](lane_lab/data/audit.py), [noise.py](lane_lab/data/noise.py) | The audit checks class counts, text length, blanks, repeated text, label conflicts, and split overlap. The noise module applies seeded corruption and reports the realized fraction of changed labels. |
+| Classical and neural classifiers | [classic.py](lane_lab/models/classic.py), [neural.py](lane_lab/models/neural.py) | The classical path fits TF-IDF from training text and supports validation-based tuning. The neural module defines reusable CNN, RNN, and LSTM classifiers used in the CPU experiments. |
+| LANE | [lane.py](lane_lab/models/lane.py) | Implements mean-embedding and BERT backbones, ordinary cross-entropy, auxiliary label probabilities, per-example margin tracking, and loss reweighting. It also exposes the local ablation variants. |
+| Training and results | [trainer.py](lane_lab/training/trainer.py), [runner.py](lane_lab/experiments/runner.py) | The trainer supplies shared training and evaluation utilities. The experiment runner defines configurations and saves metrics, predictions, and confusion matrices when available. |
+| Command-line workflows | [download_datasets.py](scripts/download_datasets.py), [report_dataset_audit.py](scripts/report_dataset_audit.py), [run_cpu_classification.py](scripts/run_cpu_classification.py), [run_cpu_benchmark.py](scripts/run_cpu_benchmark.py) | Prepare datasets, generate the seven-dataset audit, run standalone TF-IDF suites, or replay the matched classifier and LANE benchmark. |
+| Storage | [paths.py](lane_lab/utils/paths.py) | Defines the cache root and shared dataset, model, temporary-file, and results locations. Set `LANE_CACHE_ROOT` to use a different cache root. |
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic-extra
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment classic-shuffle
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment bow
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment wheel
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment bert
-powershell -NoProfile -ExecutionPolicy Bypass -File .\run_lane.ps1 assignment report
-```
+### How a run works
 
-The classic suites cover all six supported classifiers. The bag-of-words and wheel suites use full data, and the BERT suite uses a 128-example cap on each split. Suite runs resume from completed results in `results/`. Parallel workers need separate `--shard` values and disjoint seeds. The report command refreshes the saved-run summary in the [compact assignment report](LANE_ASSIGNMENT_REPORT.md) and the detailed tables in the [evidence appendix](LANE_ASSIGNMENT_EVIDENCE.md).
+1. Load a prepared dataset and inspect its splits. The audit compares normalized text keys to flag possible duplicates and overlap.
+2. Select a corruption method, rate, and seed. The run changes training labels only and tracks both the requested rate and the fraction that actually changed.
+3. Fit the selected classifier. The classical path fits TF-IDF on training text. The LANE path builds the selected encoder and tracks margins during training. When enabled, tuning or checkpoint selection uses validation data.
+4. Evaluate on the held-out test split. Results include accuracy, macro-F1, and weighted F1. The matched CPU benchmark writes per-run metrics, timing, and available noise-detection diagnostics to the cache.
 
-On a CUDA host that can fit two BERT-base encoders, `assignment bert-full --device cuda` runs the full-split CE, Gaussian LANE and sigmoid LANE sweep at 0%, 20% and 40% requested training shuffle across five seeds. It checkpoints each run and uses historical ALM statistics. The lab augmentations still differ from the paper's, so the resulting table reports local BERT fine-tuning.
+## Experiment documentation
 
-The `assignment classic-quick` suite runs the shorter GoEmotions supplement at 20% noise with one seed and fixed settings. The report lists it separately from the multi-seed grid.
+- [Assignment report](docs/REPORT.md) covers preprocessing, saved results, and the comparison with the LANE paper.
+- [Seven-dataset analysis](docs/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.
+- [CPU pilot](docs/CPU_PILOT.md) and [matched benchmark](docs/CPU_BENCHMARK.md) give the replay commands, settings, and measured results.
+- [Setup guide](docs/SETUP.md) covers the Windows environment and cache layout.

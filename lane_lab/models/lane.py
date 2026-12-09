@@ -7,8 +7,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 import numpy as np
 from typing import Dict, List, Optional, Any, Tuple, Literal
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 from pathlib import Path
+from math import ceil
 import time
 import logging
 from collections import defaultdict
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 class LANEConfig:
     """Configuration for LANE training."""
     variant: Literal["lane", "lane_sim", "lane_alm", "aum_drop", "ce"] = "lane"
-    backbone: str = "lstm"  # lstm, gru, cnn, mlp, self_attention, bow
+    backbone: str = "bow"
     vocab_size: int = 30000
     num_classes: int = 5
     embed_dim: int = 128
@@ -32,7 +33,7 @@ class LANEConfig:
     weight_fn: Literal["gauss", "sigmoid", "linear"] = "gauss"
     sim_source: Literal["learned", "centroid", "uniform"] = "learned"
     stat_scope: Literal["batch", "epoch", "historical"] = "batch"
-    aug_factor: int = 1
+    aug_factor: int = 0
     temperature: float = 0.1
     scl_weight: float = 1.0
     w_min: float = 0.05
@@ -97,7 +98,7 @@ class LANEModel(nn.Module):
             self.aux_proj = nn.Linear(aux_encoder.out_dim, proj_dim)
         
     def forward(self, input_ids: torch.Tensor, attention_mask: Optional[torch.Tensor] = None,
-                return_features: bool = False):
+                return_features: bool = False, include_aux: bool = True):
         # Main encoder forward
         main_features = self.main_encoder(input_ids, attention_mask)
         main_logits = self.main_cls(self.main_drop(main_features))
@@ -105,7 +106,7 @@ class LANEModel(nn.Module):
         
         outputs = (main_logits, main_proj)
         
-        if self.use_aux:
+        if self.use_aux and include_aux:
             aux_features = self.aux_encoder(input_ids, attention_mask)
             aux_logits = self.aux_cls(self.aux_drop(aux_features))
             aux_proj = F.normalize(self.aux_proj(aux_features), dim=-1)
@@ -132,7 +133,7 @@ def label_aware_supcon_loss(z: torch.Tensor, w: torch.Tensor,
     device = z.device
     
     # Similarity matrix
-    sim = torch.mm(z, z.t()) / temperature  # (batch, batch)
+    sim = torch.mm(z, z.t()).float() / temperature
     
     # Mask for same/different labels
     labels_expanded = labels.unsqueeze(1)  # (batch, 1)
@@ -158,20 +159,20 @@ def label_aware_supcon_loss(z: torch.Tensor, w: torch.Tensor,
     # numerator = w_{i, y_i} + sim_{ij}
     
     pos_mask = same_label.float()
-    num_pos = pos_mask.sum(dim=1, keepdim=True).clamp(min=1)
+    num_pos = pos_mask.sum(dim=1)
     
     # For each anchor i, compute loss over all positives j
     # L_i = -1/|P(i)| sum_{j in P(i)} [w_{i,y_i} + sim_{ij} - log sum_k exp(w_{i,y_k} + sim_{ik})]
-    logits_for_pos = w_same.unsqueeze(1) + sim  # (batch, batch)
+    logits_for_pos = w_same + sim
     
     # Only keep positive pairs
     pos_logits = logits_for_pos * pos_mask
     
     # Loss per anchor
-    loss_per_anchor = -(pos_logits.sum(dim=1) / num_pos.squeeze(1) - denom.squeeze(1))
+    loss_per_anchor = denom.squeeze(1) - pos_logits.sum(dim=1) / num_pos.clamp(min=1)
     
     # Only compute for anchors that have at least one positive
-    valid = (num_pos.squeeze(1) > 0) & (diff_label.sum(dim=1) > 0)
+    valid = (num_pos > 0) & diff_label.any(dim=1)
     
     if not valid.any():
         return z.sum() * 0  # Return zero loss with gradient
@@ -227,9 +228,9 @@ def compute_weight(alm: torch.Tensor, weight_fn: str = "gauss",
         return torch.ones_like(alm)
         
     # Get statistics based on scope
-    if stat_scope == "historical" and historical_stats is not None:
+    if stat_scope in {"historical", "epoch"} and historical_stats is not None:
         mu = historical_stats['mean']
-        var = historical_stats['var']
+        var = alm.new_tensor(historical_stats['var'])
     else:
         # Use current batch/epoch statistics
         negative_alm = alm[alm < 0]
@@ -269,7 +270,7 @@ class LANETrainer:
     def __init__(self, config: LANEConfig, model: LANEModel,
                  train_loader, val_loader, test_loader,
                  noisy_labels: np.ndarray, clean_labels: np.ndarray,
-                 class_names: List[str]):
+                 class_names: List[str], val_labels=None, test_labels=None):
         self.config = config
         self.model = model
         self.train_loader = train_loader
@@ -286,6 +287,11 @@ class LANETrainer:
         self.model.to(self.device)
         self.noisy_labels = self.noisy_labels.to(self.device)
         self.clean_labels = self.clean_labels.to(self.device)
+        if val_labels is None or test_labels is None:
+            raise ValueError("Validation and test labels are required.")
+        self.val_labels = torch.as_tensor(val_labels, dtype=torch.long, device=self.device)
+        self.test_labels = torch.as_tensor(test_labels, dtype=torch.long, device=self.device)
+        self.epoch_stats = None
         
         # Optimizer
         self.optimizer = torch.optim.AdamW(
@@ -295,7 +301,7 @@ class LANETrainer:
         )
         
         # Scheduler
-        num_training_steps = len(train_loader) * config.epochs // config.gradient_accumulation_steps
+        num_training_steps = ceil(len(train_loader) / config.gradient_accumulation_steps) * config.epochs
         warmup_steps = int(config.warmup_ratio * num_training_steps)
         
         if config.lr_scheduler == "linear":
@@ -361,18 +367,12 @@ class LANETrainer:
                 # Auxiliary loss
                 aux_loss = torch.tensor(0.0, device=self.device)
                 if aux_logits is not None:
-                    # For augmented samples, repeat labels
-                    if self.config.aug_factor > 0:
-                        aug_batch = batch_size * (1 + self.config.aug_factor)
-                        y_aux = y_noisy.repeat(1 + self.config.aug_factor)
-                    else:
-                        y_aux = y_noisy
-                    aux_loss = F.cross_entropy(aux_logits, y_aux)
+                    aux_loss = F.cross_entropy(aux_logits, y_noisy)
                     
                 # Compute margins and weights
                 margin, competing_idx = compute_margin(main_logits.detach(), y_noisy)
                 
-                if self.config.use_aux and aux_proj is not None:
+                if self.config.variant in {"lane", "lane_alm"} and aux_proj is not None:
                     aux_probs = F.softmax(aux_logits[:batch_size].detach(), dim=1)
                     lm = compute_label_aware_margin(margin, aux_probs, competing_idx, self.config.w_min)
                 else:
@@ -403,7 +403,7 @@ class LANETrainer:
                                        (self.negative_alm_sum / max(self.negative_count, 1)) ** 2)
                         } if self.negative_count > 1 else None
                     elif self.config.stat_scope == "epoch":
-                        historical_stats = None  # Will use epoch stats after epoch
+                        historical_stats = self.epoch_stats
                     else:
                         historical_stats = None
                         
@@ -434,7 +434,7 @@ class LANETrainer:
                 
                 # Contrastive loss
                 scl_loss = torch.tensor(0.0, device=self.device)
-                if self.config.use_scl and self.config.scl_weight > 0 and aux_proj is not None:
+                if self.config.scl_weight > 0 and aux_proj is not None:
                     # Use main projection and aux weights for contrastive
                     z = main_proj[:batch_size]
                     w = F.softmax(aux_logits[:batch_size].detach(), dim=1)
@@ -447,7 +447,8 @@ class LANETrainer:
             # Backward
             self.scaler.scale(loss).backward()
             
-            if (batch_idx + 1) % self.config.gradient_accumulation_steps == 0:
+            if ((batch_idx + 1) % self.config.gradient_accumulation_steps == 0
+                    or batch_idx + 1 == len(self.train_loader)):
                 if self.config.max_grad_norm > 0:
                     self.scaler.unscale_(self.optimizer)
                     torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.config.max_grad_norm)
@@ -468,11 +469,10 @@ class LANETrainer:
             all_alm = torch.cat(epoch_alm_list)
             negative_alm = all_alm[all_alm < 0]
             if len(negative_alm) >= 2:
-                self.epoch_mu = negative_alm.mean().item()
-                self.epoch_var = negative_alm.var(unbiased=False).item()
+                self.epoch_stats = {"mean": negative_alm.mean().item(),
+                                    "var": negative_alm.var(unbiased=False).item()}
             else:
-                self.epoch_mu = 0
-                self.epoch_var = 1
+                self.epoch_stats = None
                 
         return {
             "loss": total_loss / max(num_batches, 1),
@@ -497,7 +497,7 @@ class LANETrainer:
             y_true = labels[indices].to(self.device)
             
             with torch.cuda.amp.autocast(enabled=self.config.mixed_precision and self.device.type == "cuda"):
-                outputs = self.model(input_ids, attention_mask)
+                outputs = self.model(input_ids, attention_mask, include_aux=False)
                 main_logits = outputs[0]
                 loss = F.cross_entropy(main_logits, y_true)
                 
@@ -530,7 +530,7 @@ class LANETrainer:
             train_metrics = self.train_epoch(epoch)
             
             # Validate
-            val_metrics = self.evaluate(self.val_loader, self.clean_labels)
+            val_metrics = self.evaluate(self.val_loader, self.val_labels)
             val_metrics["epoch"] = epoch
             val_metrics["epoch_time"] = time.time() - epoch_start
             val_metrics.update({f"train_{k}": v for k, v in train_metrics.items()})
@@ -556,7 +556,7 @@ class LANETrainer:
             self.model.load_state_dict(self.best_state)
             
         # Final test evaluation
-        test_metrics = self.evaluate(self.test_loader, self.clean_labels)
+        test_metrics = self.evaluate(self.test_loader, self.test_labels)
         test_metrics["epoch"] = "test"
         
         total_time = time.time() - start_time
@@ -591,7 +591,8 @@ class LANETrainer:
 def create_lane_model(config: LANEConfig, backbone_factory) -> LANEModel:
     """Create LANE model with main and auxiliary encoders."""
     main_encoder = backbone_factory(config)
-    aux_encoder = backbone_factory(config) if config.variant in ["lane", "lane_sim", "lane_alm"] else None
+    with torch.random.fork_rng(devices=[]):
+        aux_encoder = backbone_factory(config) if config.variant in ["lane", "lane_sim", "lane_alm"] else None
     
     if aux_encoder is None:
         # Dummy auxiliary for CE and AUM-drop
@@ -609,26 +610,67 @@ def create_lane_model(config: LANEConfig, backbone_factory) -> LANEModel:
     return model
 
 
+class TransformerEncoder(nn.Module):
+    def __init__(self, backbone):
+        super().__init__()
+        from transformers import AutoModel
+
+        self.encoder = AutoModel.from_pretrained(f"google-bert/{backbone}")
+        self.out_dim = self.encoder.config.hidden_size
+
+    def forward(self, input_ids, attention_mask):
+        return self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
+
+
+class MeanEmbeddingEncoder(nn.Module):
+    def __init__(self, config):
+        super().__init__()
+        self.out_dim = config.embed_dim
+        self.embedding = nn.Embedding(config.vocab_size, self.out_dim, padding_idx=0)
+
+    def forward(self, input_ids, attention_mask):
+        mask = attention_mask.unsqueeze(-1)
+        return (self.embedding(input_ids) * mask).sum(1) / mask.sum(1).clamp(min=1)
+
+
 def run_lane_experiment(config: LANEConfig, train_texts: List[str], train_labels: np.ndarray,
                        val_texts: List[str], val_labels: np.ndarray,
                        test_texts: List[str], test_labels: np.ndarray,
                        noisy_labels: np.ndarray,
                        tokenizer, class_names: List[str]) -> Dict[str, Any]:
     """Run a complete LANE experiment."""
-    from lane_lab.training.trainer import create_dataloaders
-    from lane_lab.models.neural import create_model, NeuralModelConfig
-    
+    from lane_lab.training.trainer import set_seed
+
+    set_seed(config.seed)
+    if config.aug_factor:
+        raise ValueError("Text augmentation is unavailable in this runner.")
+    if config.backbone not in {"bow", "bert-base-uncased"}:
+        raise ValueError("Choose bow or bert-base-uncased.")
+    if tokenizer is None and config.backbone == "bert-base-uncased":
+        from transformers import AutoTokenizer
+
+        tokenizer = AutoTokenizer.from_pretrained(f"google-bert/{config.backbone}")
+    if tokenizer is None:
+        from sklearn.feature_extraction.text import CountVectorizer
+
+        vectorizer = CountVectorizer(max_features=config.vocab_size - 2)
+        vectorizer.fit(train_texts)
+        analyze = vectorizer.build_analyzer()
+        vocab = vectorizer.vocabulary_
+        config = replace(config, vocab_size=len(vocab) + 2)
+
+        def tokenizer(texts, **kwargs):
+            ids = torch.zeros((len(texts), config.max_length), dtype=torch.long)
+            for i, text in enumerate(texts):
+                tokens = analyze(text)[:config.max_length]
+                ids[i, :len(tokens)] = torch.tensor([vocab.get(token, -1) + 2 for token in tokens])
+            return {"input_ids": ids, "attention_mask": ids.ne(0)}
+
     # Create backbone factory
     def backbone_factory(cfg):
-        neural_config = NeuralModelConfig(
-            name=cfg.backbone,
-            vocab_size=cfg.vocab_size,
-            num_classes=cfg.num_classes,
-            embed_dim=cfg.embed_dim,
-            hidden_dim=cfg.hidden_dim,
-            max_length=cfg.max_length,
-        )
-        return create_model(cfg.backbone, neural_config)
+        if cfg.backbone == "bow":
+            return MeanEmbeddingEncoder(cfg)
+        return TransformerEncoder(cfg.backbone)
     
     # Tokenize data
     def tokenize(texts):
@@ -687,7 +729,9 @@ def run_lane_experiment(config: LANEConfig, train_texts: List[str], train_labels
         test_loader=test_loader,
         noisy_labels=noisy_labels,
         clean_labels=train_labels,
-        class_names=class_names
+        class_names=class_names,
+        val_labels=val_labels,
+        test_labels=test_labels,
     )
     
     return trainer.train()
