@@ -58,6 +58,7 @@ gradio_cached_examples/
 *.gradio/
 
 # Reports (generated)
+/Kamalpour_NLP_Report.docx
 comprehensive_report/*.csv
 !comprehensive_report/COMPREHENSIVE_ANALYSIS_REPORT.md
 !comprehensive_report/FINAL_COMPLETE_REPORT.md

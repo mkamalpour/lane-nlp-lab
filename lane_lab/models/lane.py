@@ -49,6 +49,8 @@ class LANEConfig:
     warmup_ratio: float = 0.1
     early_stopping_patience: int = 5
     save_best: bool = True
+    num_workers: int | None = None
+    trainable_bert_layers: int | None = None
     
     def __post_init__(self):
         # Auto learning rate based on backbone
@@ -452,11 +454,13 @@ class LANETrainer:
                 if self.config.max_grad_norm > 0:
                     self.scaler.unscale_(self.optimizer)
                     torch.nn.utils.clip_grad_norm_(self.model.parameters(), self.config.max_grad_norm)
+                previous_scale = self.scaler.get_scale()
                 self.scaler.step(self.optimizer)
                 self.scaler.update()
-                self.scheduler.step()
+                if self.scaler.get_scale() >= previous_scale:
+                    self.scheduler.step()
+                    self.global_step += 1
                 self.optimizer.zero_grad()
-                self.global_step += 1
                 
             total_loss += loss.item() * self.config.gradient_accumulation_steps
             total_ce_loss += weighted_ce.item()
@@ -611,12 +615,19 @@ def create_lane_model(config: LANEConfig, backbone_factory) -> LANEModel:
 
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, backbone):
+    def __init__(self, backbone, trainable_layers=None):
         super().__init__()
         from transformers import AutoModel
 
         self.encoder = AutoModel.from_pretrained(f"google-bert/{backbone}")
         self.out_dim = self.encoder.config.hidden_size
+        if trainable_layers is not None:
+            layers = self.encoder.encoder.layer
+            if not 1 <= trainable_layers <= len(layers):
+                raise ValueError(f"Choose between 1 and {len(layers)} trainable BERT layers.")
+            self.encoder.requires_grad_(False)
+            for layer in layers[-trainable_layers:]:
+                layer.requires_grad_(True)
 
     def forward(self, input_ids, attention_mask):
         return self.encoder(input_ids=input_ids, attention_mask=attention_mask).last_hidden_state[:, 0]
@@ -670,7 +681,7 @@ def run_lane_experiment(config: LANEConfig, train_texts: List[str], train_labels
     def backbone_factory(cfg):
         if cfg.backbone == "bow":
             return MeanEmbeddingEncoder(cfg)
-        return TransformerEncoder(cfg.backbone)
+        return TransformerEncoder(cfg.backbone, cfg.trainable_bert_layers)
     
     # Tokenize data
     def tokenize(texts):
@@ -701,19 +712,22 @@ def run_lane_experiment(config: LANEConfig, train_texts: List[str], train_labels
         test_enc["input_ids"], test_enc["attention_mask"], test_indices
     )
     
+    workers = config.num_workers
+    if workers is None:
+        workers = 4 if config.device == "cuda" else 0
     train_loader = torch.utils.data.DataLoader(
         train_dataset, batch_size=config.batch_size, shuffle=True,
-        num_workers=4 if config.device == "cuda" else 0,
+        num_workers=workers,
         pin_memory=config.device == "cuda"
     )
     val_loader = torch.utils.data.DataLoader(
         val_dataset, batch_size=config.batch_size * 2, shuffle=False,
-        num_workers=4 if config.device == "cuda" else 0,
+        num_workers=workers,
         pin_memory=config.device == "cuda"
     )
     test_loader = torch.utils.data.DataLoader(
         test_dataset, batch_size=config.batch_size * 2, shuffle=False,
-        num_workers=4 if config.device == "cuda" else 0,
+        num_workers=workers,
         pin_memory=config.device == "cuda"
     )
     

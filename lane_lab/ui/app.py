@@ -4,6 +4,7 @@ import gradio as gr
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
+import torch
 from sklearn.metrics import confusion_matrix
 
 from lane_lab.data.audit import audit_splits
@@ -11,6 +12,7 @@ from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
 from lane_lab.data.noise import make_noisy_labels
 from lane_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
 from lane_lab.models.lane import LANEConfig, run_lane_experiment
+from lane_lab.training.trainer import get_device
 from lane_lab.utils.paths import DATASETS_DIR
 
 DATASETS = ("sst5", "goemotions", "agnews", "dbpedia", "imdb", "yahoo", "yelp")
@@ -133,7 +135,8 @@ def _preview_noise(state, dataset, method, rate, seed):
 def _metric_table(metrics):
     keys = [("accuracy", "Accuracy"), ("macro_f1", "Macro F1"), ("weighted_f1", "Weighted F1")]
     return pd.DataFrame([
-        {"Metric": name, "Score": float(metrics[key])} for key, name in keys if key in metrics
+        {"Metric": name, "Score (%)": round(100 * float(metrics[key]), 2)}
+        for key, name in keys if key in metrics
     ])
 
 
@@ -163,21 +166,32 @@ def _run_classic(state, dataset, method, rate, seed, model, tune):
 
 
 def _run_lane(state, dataset, method, rate, seed, variant, backbone, epochs, batch_size, device):
+    if device == "cuda" and not torch.cuda.is_available():
+        raise gr.Error("CUDA is unavailable. Launch Lane Lab with the GPU environment.")
+    resolved_device = str(get_device(device))
+    is_bert = backbone == "bert-base-uncased"
+    if is_bert and resolved_device != "cuda":
+        raise gr.Error("Select CUDA for BERT in the workbench, or choose the bag-of-words backbone.")
     data, names, noisy, realized = _training_data(state, dataset, method, rate, seed)
     (train_x, train_y), (val_x, val_y), (test_x, test_y) = data
     config = LANEConfig(
         variant=variant, backbone=backbone, epochs=int(epochs), batch_size=int(batch_size),
-        learning_rate=2e-5 if backbone == "bert-base-uncased" else 2e-3,
-        num_classes=len(names), seed=int(seed), device=device, stat_scope="historical", max_length=128,
+        learning_rate=3e-5 if is_bert else 2e-3,
+        num_classes=len(names), seed=int(seed), device=resolved_device, stat_scope="historical",
+        max_length=48 if is_bert else 128, trainable_bert_layers=2 if is_bert else None,
+        mixed_precision=not is_bert, num_workers=0,
     )
     try:
         result = run_lane_experiment(
             config, train_x, train_y, val_x, val_y, test_x, test_y, noisy, None, names
         )
+    except torch.cuda.OutOfMemoryError as exc:
+        raise gr.Error("The GPU ran out of memory. Lower the batch size and run again.") from exc
     except (ValueError, RuntimeError) as exc:
         raise gr.Error(str(exc)) from exc
     return (
-        _run_summary(dataset, f"{VARIANTS[variant]} ({backbone})", method, rate, realized, seed),
+        _run_summary(dataset, f"{VARIANTS[variant]} ({backbone}, {resolved_device.upper()})",
+                     method, rate, realized, seed),
         _metric_table(result["test_metrics"]),
         pd.DataFrame(result["history"]),
     )
@@ -185,6 +199,12 @@ def _run_lane(state, dataset, method, rate, seed, variant, backbone, epochs, bat
 
 def build_ui():
     """Build the workbench and bind controls to their backend."""
+    has_cuda = torch.cuda.is_available()
+    device_choices = [("CPU", "cpu")]
+    backbones = [("Bag of words", "bow")]
+    if has_cuda:
+        device_choices.insert(0, (torch.cuda.get_device_name(0), "cuda"))
+        backbones.append(("BERT-base (top two layers)", "bert-base-uncased"))
     theme = gr.themes.Soft(primary_hue="amber", secondary_hue="slate", neutral_hue="slate",
                            font=["system-ui", "sans-serif"])
     with gr.Blocks(title="LANE Lab", theme=theme, css=CSS) as demo:
@@ -238,25 +258,37 @@ def build_ui():
                     variant = gr.Dropdown([(name, key) for key, name in VARIANTS.items()],
                                           value="lane", label="Training objective")
                     backbone = gr.Dropdown(
-                        [("Bag of words (offline)", "bow"), ("BERT-base (transformer)", "bert-base-uncased")],
+                        backbones,
                         value="bow", label="Backbone",
                     )
                     epochs = gr.Slider(1, 25, value=3, step=1, label="Epochs")
-                    batch = gr.Slider(8, 128, value=32, step=8, label="Batch size")
-                    device = gr.Dropdown(["auto", "cpu", "cuda"], value="auto", label="Device")
+                    batch = gr.Slider(2, 128, value=32, step=2, label="Batch size")
+                    device = gr.Dropdown(device_choices, value=device_choices[0][1], label="Device")
+                if not has_cuda:
+                    gr.Markdown("Launch with the GPU environment to use BERT.")
                 lane = gr.Button("Run local LANE experiment", variant="primary")
                 lane_status = gr.Markdown()
                 lane_metrics = gr.Dataframe(label="Test metrics", interactive=False)
                 lane_history = gr.Dataframe(label="Epoch history", interactive=False)
 
         controls = [state, dataset, method, rate, seed]
+        results = [noise_status, noise_plot, classic_status, classic_metrics, classic_plot,
+                   lane_status, lane_metrics, lane_history]
         dataset.input(
             lambda: (None, "Load the selected dataset in Dataset audit.", gr.update(choices=[], value=None),
-                     None, None),
-            outputs=[state, dataset_status, report, report_table, preview],
+                     None, None, *([None] * len(results))),
+            outputs=[state, dataset_status, report, report_table, preview, *results],
         )
         load.click(_load_dataset, dataset, [state, dataset_status, report, report_table, preview])
         report.change(_show_report, [state, report], report_table)
+        backbone.input(
+            lambda selected: (1, gr.update(maximum=16, value=16),
+                              gr.update(choices=device_choices[:1], value="cuda"))
+            if selected == "bert-base-uncased"
+            else (3, gr.update(maximum=128, value=32),
+                  gr.update(choices=device_choices, value=device_choices[0][1])),
+            backbone, [epochs, batch, device],
+        )
         preview_noise.click(_preview_noise, controls, [noise_status, noise_plot])
         classic.click(
             _run_classic, controls + [classic_model, tuning],

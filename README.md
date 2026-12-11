@@ -10,6 +10,8 @@ A local text classification workbench for auditing datasets, comparing TF-IDF cl
 
 Open `http://127.0.0.1:7860`. The app uses the prepared datasets and model caches under `H:\Lane_cache`.
 
+For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#workbench).
+
 ## Codebase
 
 | Area | Where to start | What it does |
@@ -32,7 +34,7 @@ Open `http://127.0.0.1:7860`. The app uses the prepared datasets and model cache
 
 ## Experiment documentation
 
-- [Assignment report](docs/REPORT.md) covers preprocessing, saved results, and the comparison with the LANE paper.
+- [Assignment report](docs/REPORT.md) explains the findings and how the local study relates to the LANE paper.
+- [Benchmark results](docs/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
 - [Seven-dataset analysis](docs/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.
-- [CPU pilot](docs/CPU_PILOT.md) and [matched benchmark](docs/CPU_BENCHMARK.md) give the replay commands, settings, and measured results.
 - [Setup guide](docs/SETUP.md) covers the Windows environment and cache layout.

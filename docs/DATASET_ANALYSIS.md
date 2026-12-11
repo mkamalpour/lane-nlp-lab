@@ -88,7 +88,7 @@ Five business-review ratings. The current cache has 650,000 training rows.
 
 ## Yahoo Answers
 
-Ten question topics. The current adapter combines the title and body.
+Ten question topics. The current adapter combines the title and body. The earlier body-only adapter produced 631,655 blank training inputs and 27,106 blank test inputs. Combining title and body filled every blank. Including the best answer recovered zero additional rows.
 
 | Split | Rows | Blank text | Missing label | Labels present | Mean words | Median | 95th percentile |
 |---|---:|---:|---:|---:|---:|---:|---:|

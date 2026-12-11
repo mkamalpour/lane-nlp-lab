@@ -13,7 +13,11 @@ DATASETS = {
     "sst5": "Five ordered sentiment categories from very negative to very positive.",
     "goemotions": "Fine-grained emotion classification on the prepared single-label subset.",
     "yelp": "Five business-review ratings. The current cache has 650,000 training rows.",
-    "yahoo": "Ten question topics. The current adapter combines the title and body.",
+    "yahoo": (
+        "Ten question topics. The current adapter combines the title and body. "
+        "The earlier body-only adapter produced 631,655 blank training inputs and 27,106 blank test inputs. "
+        "Combining title and body filled every blank. Including the best answer recovered zero additional rows."
+    ),
     "dbpedia": "Fourteen ontology categories. This extends the local inventory beyond the paper's benchmarks.",
     "imdb": "Binary film-review sentiment. This extends the local inventory beyond the paper's benchmarks.",
     "agnews": "Four news topics. This extends the local inventory beyond the paper's benchmarks.",

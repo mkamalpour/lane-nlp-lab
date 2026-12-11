@@ -334,6 +334,14 @@ def _single_label(value):
     return value
 
 
+_PREPARED_DIRS = {
+    "sst5": "sst_5",
+    "yelp": "yelp_review_full",
+    "yahoo": "yahoo_answers",
+    "agnews": "ag_news",
+}
+
+
 class DatasetDownloader:
     """Downloads and manages datasets from multiple sources."""
     
@@ -347,7 +355,11 @@ class DatasetDownloader:
         # Use a consistent directory name based on the dataset key
         key = [k for k, v in {**LANE_DATASETS, **ADDITIONAL_DATASETS}.items() if v == dataset_info]
         if key:
-            dataset_dir = self.cache_dir / key[0].lower()
+            name = key[0].lower()
+            dataset_dir = self.cache_dir / _PREPARED_DIRS.get(name, name)
+            legacy_dir = self.cache_dir / name
+            if not dataset_dir.exists() and (legacy_dir / ".downloaded").is_file() and not force:
+                return legacy_dir
         else:
             dataset_dir = self.cache_dir / dataset_info.name.lower().replace(" ", "_").replace("-", "_")
         
@@ -463,16 +475,11 @@ class DatasetLoader:
         
     def load_split(self, dataset_name: str, split: str) -> pd.DataFrame:
         """Load a specific split of a dataset."""
-        # Handle special directory names
-        dir_map = {
-            "sst5": "sst_5",
-            "goemotions": "goemotions",
-            "yelp": "yelp_review_full",
-            "yahoo": "yahoo_answers",
-            "agnews": "ag_news",
-        }
-        dir_name = dir_map.get(dataset_name.lower(), dataset_name.lower())
+        key = dataset_name.lower()
+        dir_name = _PREPARED_DIRS.get(key, key)
         dataset_dir = self.cache_dir / dir_name
+        if not dataset_dir.exists() and dir_name != key:
+            dataset_dir = self.cache_dir / key
         split_file = dataset_dir / f"{split}.parquet"
         
         if not split_file.exists():
