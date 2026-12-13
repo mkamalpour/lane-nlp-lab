@@ -9,7 +9,7 @@ This benchmark records the full-split TF-IDF runs, CUDA neural baselines, and SS
 | SST-5 | `SetFit/sst5` | 8,544 | 1,101 | 2,210 |
 | GoEmotions | `google-research-datasets/go_emotions`, single-label subset | 36,308 | 4,548 | 4,590 |
 
-Both use the prepared splits under `H:\Lane_cache\datasets`. The source IDs come from the cache manifests. The exact revisions used by the paper were unverified. For data quality and class counts, see [Dataset analysis](DATASET_ANALYSIS.md).
+Both use the prepared splits under `H:\NLP_cache\datasets`. The source IDs come from the cache manifests. The exact revisions used by the paper were unverified. For data quality and class counts, see [Dataset analysis](DATASET_ANALYSIS.md).
 
 Paper-style corruption selects a seeded subset of training rows and permutes its labels. Validation and test labels stay as supplied. Both baseline grids use seeds 0–2 at 0%, 20%, and 40% requested noise. Each model within a dataset, seed, and noise condition sees the same rows and corrupted labels. On the full classical splits the realized rates averaged 15.67% and 31.27% on SST-5, and 17.03% and 34.12% on GoEmotions, at the two nonzero targets.
 
@@ -138,7 +138,7 @@ The five-seed GoEmotions emotion-wheel condition changed 20% of labels. Cross-en
 
 The PC ran CUDA PyTorch 2.5.1+cu121 on an NVIDIA GTX 1050 Ti with 4 GB of VRAM and driver 546.17. CUDA matrix multiplication and backpropagation passed. The experiment environment uses Transformers 4.57.6, datasets 2.21.0, and scikit-learn 1.9.1. The classical environment uses CPU PyTorch 2.15.0 and scikit-learn 1.9.1. GPU jobs ran sequentially. BERT memory measurements are PyTorch allocator peaks for the run, and Windows and other processes use additional VRAM.
 
-| Evidence under `H:\Lane_cache\results` | Completed runs |
+| Evidence under `H:\NLP_cache\results` | Completed runs |
 |---|---:|
 | `cpu-benchmark\matched.csv` | 144 matched CPU runs |
 | `cpu-benchmark\classical-full-20261211.csv` | 54 |
@@ -156,4 +156,4 @@ See [Setup and replay](SETUP.md) for executable commands. Per-run evidence inclu
 - The six-run CPU CNN/RNN/LSTM pilot was a hardware and pipeline check. Use the three-seed GPU baseline table for the neural score comparison and the CPU CNN timing above for device selection.
 - The archived capped CPU BERT experiments used 128 examples per split, one epoch, batch size 8, and seed 0. They establish that the earlier CPU pipeline ran. The full-split GPU pair and three-seed GPU comparison above provide the current BERT evidence.
 - The matched CPU grid also contains classical and CNN controls trained on the same 4,096 examples as the mean-embedding models. These controls answer the equal-training-budget question. The main baseline table uses the newer full-split classical results.
-- The original CPU pilot recipe and expanded historical tables are preserved at Git revision `0b61132` in `docs/CPU_PILOT.md`, `docs/CPU_BENCHMARK.md`, and `docs/REPORT.md`. The available assignment exports remain in `H:\Lane_cache\results\legacy-assignment`. The current appendix can be read independently of those archives.
+- The original CPU pilot recipe and expanded historical tables are preserved at Git revision `0b61132` in `docs/CPU_PILOT.md`, `docs/CPU_BENCHMARK.md`, and `docs/REPORT.md`. The available assignment exports remain in `H:\NLP_cache\results\legacy-assignment`. The current appendix can be read independently of those archives.

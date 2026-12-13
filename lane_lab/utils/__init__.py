@@ -1,5 +1,5 @@
 """
-Utils module for LANE Lab.
+Utils module for NLP Lab.
 """
 from .cache import (
     CacheManager,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Prepare selected datasets in the shared Lane Lab cache."""
+"""Prepare selected datasets in the shared NLP Lab cache."""
 import argparse
 import logging
 import sys

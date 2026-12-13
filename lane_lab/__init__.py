@@ -1,5 +1,5 @@
 """
-LANE Lab - Comprehensive NLP Toolkit for Learning with Noisy Labels.
+NLP Lab - Text classification and label-noise experiments.
 
 This package provides:
 - Dataset management (10 LANE paper datasets + 20+ additional NLP datasets)
@@ -13,7 +13,7 @@ This package provides:
 """
 
 __version__ = "1.0.0"
-__author__ = "LANE Lab Team"
+__author__ = "NLP Lab Team"
 
 # Main modules
 from .data import (
@@ -178,10 +178,10 @@ __all__ = [
 
 
 def print_banner():
-    """Print LANE Lab banner."""
+    """Print NLP Lab banner."""
     banner = """
     ╔══════════════════════════════════════════════════════════════╗
-    ║                    🔬 LANE Lab v1.0.0                        ║
+    ║                    🔬 NLP Lab v1.0.0                        ║
     ║  Learning with Noisy Labels Using Label-Aware Margins       ║
     ║  Comprehensive NLP Toolkit for Text Classification          ║
     ╠══════════════════════════════════════════════════════════════╣

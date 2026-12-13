@@ -1,5 +1,5 @@
 """
-GPU-optimized training utilities for LANE Lab.
+GPU-optimized training utilities for NLP Lab.
 """
 import torch
 import torch.nn as nn

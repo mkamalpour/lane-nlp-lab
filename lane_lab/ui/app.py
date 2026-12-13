@@ -9,6 +9,7 @@ from sklearn.metrics import confusion_matrix
 
 from lane_lab.data.audit import audit_splits
 from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
+from lane_lab.data.local import load_local_splits
 from lane_lab.data.noise import make_noisy_labels
 from lane_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
 from lane_lab.models.lane import LANEConfig, run_lane_experiment
@@ -16,6 +17,7 @@ from lane_lab.training.trainer import get_device
 from lane_lab.utils.paths import DATASETS_DIR
 
 DATASETS = ("sst5", "goemotions", "agnews", "dbpedia", "imdb", "yahoo", "yelp")
+LOCAL_DATASET = "local"
 NOISE = [("Paper shuffle", "paper_shuffle"), ("Symmetric flips", "symmetric")]
 VARIANTS = {"ce": "Cross-entropy reference", "lane": "Local LANE",
             "lane_sim": "LANE without semantic margins", "lane_alm": "LANE without ALM weighting"}
@@ -35,12 +37,20 @@ CSS = """
 """
 
 
-def _load_dataset(dataset):
-    info = get_dataset_info(dataset)
+def _dataset_name(dataset):
+    return "Uploaded dataset" if dataset == LOCAL_DATASET else get_dataset_info(dataset).name
+
+
+def _load_dataset(dataset, upload=None, text_column="text", label_column="label", split_seed=42):
+    name = _dataset_name(dataset)
+    skipped = 0
     try:
-        splits = load_dataset_splits(dataset, cache_dir=str(DATASETS_DIR))
+        if dataset == LOCAL_DATASET:
+            splits, skipped = load_local_splits(upload, text_column, label_column, split_seed)
+        else:
+            splits = load_dataset_splits(dataset, cache_dir=str(DATASETS_DIR))
         if "train" not in splits:
-            raise ValueError(f"{info.name} has no cached training split.")
+            raise ValueError(f"{name} has no cached training split.")
         reports = audit_splits(splits)
     except (OSError, KeyError, ValueError) as exc:
         raise gr.Error(str(exc)) from exc
@@ -50,7 +60,7 @@ def _load_dataset(dataset):
     preview = splits["train"][["text", "label"]].head(12)
     return (
         {"dataset": dataset, "splits": splits, "reports": reports},
-        f"**{info.name}** · {counts}",
+        f"**{name}** · {counts}" + (f" · {skipped:,} blank rows skipped" if skipped else ""),
         gr.update(choices=options, value=options[0]), reports[options[0]], preview,
     )
 
@@ -90,7 +100,7 @@ def _training_data(state, dataset, method, rate, seed):
     if len(classes) < 2:
         raise gr.Error("Training requires at least two classes.")
     label_map = {label: index for index, label in enumerate(classes)}
-    class_names = get_dataset_info(dataset).class_names
+    class_names = None if dataset == LOCAL_DATASET else get_dataset_info(dataset).class_names
     names = []
     for label in classes:
         if class_names and isinstance(label, (int, np.integer)) and 0 <= label < len(class_names):
@@ -125,7 +135,7 @@ def _preview_noise(state, dataset, method, rate, seed):
     data, names, noisy, realized = _training_data(state, dataset, method, rate, seed)
     clean = data[0][1]
     return (
-        f"**{get_dataset_info(dataset).name}** · Seed {int(seed)} · "
+        f"**{_dataset_name(dataset)}** · Seed {int(seed)} · "
         f"{int(np.count_nonzero(clean != noisy)):,} / {len(clean):,} training labels "
         f"changed ({realized:.1%} observed, {rate:g}% requested).",
         _heatmap(clean, noisy, names, "Assigned label", "Original label"),
@@ -143,7 +153,7 @@ def _metric_table(metrics):
 def _run_summary(dataset, model, method, rate, realized, seed):
     method_name = {value: name for name, value in NOISE}[method]
     return (
-        f"**{get_dataset_info(dataset).name} · {model}** · Seed {int(seed)} · "
+        f"**{_dataset_name(dataset)} · {model}** · Seed {int(seed)} · "
         f"{method_name} ({realized:.1%} changed, {rate:g}% requested)"
     )
 
@@ -167,7 +177,7 @@ def _run_classic(state, dataset, method, rate, seed, model, tune):
 
 def _run_lane(state, dataset, method, rate, seed, variant, backbone, epochs, batch_size, device):
     if device == "cuda" and not torch.cuda.is_available():
-        raise gr.Error("CUDA is unavailable. Launch Lane Lab with the GPU environment.")
+        raise gr.Error("CUDA is unavailable. Launch NLP Lab with the GPU environment.")
     resolved_device = str(get_device(device))
     is_bert = backbone == "bert-base-uncased"
     if is_bert and resolved_device != "cuda":
@@ -207,24 +217,32 @@ def build_ui():
         backbones.append(("BERT-base (top two layers)", "bert-base-uncased"))
     theme = gr.themes.Soft(primary_hue="amber", secondary_hue="slate", neutral_hue="slate",
                            font=["system-ui", "sans-serif"])
-    with gr.Blocks(title="LANE Lab", theme=theme, css=CSS) as demo:
+    with gr.Blocks(title="NLP Lab", theme=theme, css=CSS) as demo:
         state = gr.State(None)
         gr.HTML(
-            '<header id="masthead"><h1>LANE Lab</h1>'
+            '<header id="masthead"><h1>NLP Lab</h1>'
             '<p>Text dataset audits, classification, and label-noise experiments</p></header>'
         )
         with gr.Row(elem_classes=["workbench-controls"]):
             dataset = gr.Dropdown(
-                choices=[(get_dataset_info(key).name, key) for key in DATASETS],
-                value="sst5", label="Cached dataset",
+                choices=[(get_dataset_info(key).name, key) for key in DATASETS]
+                + [("Upload your own", LOCAL_DATASET)],
+                value="sst5", label="Dataset",
             )
             method = gr.Dropdown(NOISE, value="paper_shuffle", label="Training noise")
-            rate = gr.Slider(0, 100, value=20, step=1, label="Requested noise (%)")
+            rate = gr.Slider(0, 100, value=0, step=1, label="Requested noise (%)")
             seed = gr.Number(value=42, minimum=0, maximum=2**32 - 1, precision=0, label="Seed")
-        dataset_status = gr.Markdown("Load a cached dataset to start.")
+        dataset_status = gr.Markdown("Load a dataset to start.")
 
         with gr.Tabs():
             with gr.Tab("Dataset audit"):
+                with gr.Column(visible=False) as upload_fields:
+                    upload = gr.File(label="Text dataset", file_types=[".csv", ".jsonl"], type="filepath")
+                    with gr.Row():
+                        text_column = gr.Textbox(value="text", label="Text column")
+                        label_column = gr.Textbox(value="label", label="Label column")
+                        split_seed = gr.Number(value=42, minimum=0, maximum=2**32 - 1,
+                                               precision=0, label="Split seed")
                 load = gr.Button("Load and audit dataset", variant="primary")
                 report = gr.Dropdown(label="Audit report")
                 report_table = gr.Dataframe(label="Audit results", interactive=False)
@@ -274,12 +292,19 @@ def build_ui():
         controls = [state, dataset, method, rate, seed]
         results = [noise_status, noise_plot, classic_status, classic_metrics, classic_plot,
                    lane_status, lane_metrics, lane_history]
+        audit_outputs = [state, dataset_status, report, report_table, preview]
+
+        def reset_dataset():
+            return (None, "Load the selected dataset in Dataset audit.",
+                    gr.update(choices=[], value=None), None, None, *([None] * len(results)))
+
         dataset.input(
-            lambda: (None, "Load the selected dataset in Dataset audit.", gr.update(choices=[], value=None),
-                     None, None, *([None] * len(results))),
-            outputs=[state, dataset_status, report, report_table, preview, *results],
+            lambda selected: (gr.update(visible=selected == LOCAL_DATASET), *reset_dataset()),
+            dataset, [upload_fields, *audit_outputs, *results],
         )
-        load.click(_load_dataset, dataset, [state, dataset_status, report, report_table, preview])
+        for field in (upload, text_column, label_column, split_seed):
+            field.change(reset_dataset, outputs=[*audit_outputs, *results])
+        load.click(_load_dataset, [dataset, upload, text_column, label_column, split_seed], audit_outputs)
         report.change(_show_report, [state, report], report_table)
         backbone.input(
             lambda selected: (1, gr.update(maximum=16, value=16),

@@ -1,5 +1,5 @@
 """
-Experiments module for LANE Lab.
+Experiments module for NLP Lab.
 """
 from .runner import (
     ExperimentConfig,

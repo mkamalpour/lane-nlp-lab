@@ -64,5 +64,6 @@ comprehensive_report/*.csv
 !comprehensive_report/FINAL_COMPLETE_REPORT.md
 
 # Cache
+H:/NLP_cache/
 H:/Lane_cache/
 .cache/

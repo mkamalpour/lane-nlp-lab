@@ -1,5 +1,5 @@
 """
-Dataset downloaders and loaders for LANE Lab.
+Dataset downloaders and loaders for NLP Lab.
 Supports all LANE paper datasets + additional NLP datasets.
 """
 import os

@@ -1,5 +1,5 @@
 """
-Data module for LANE Lab.
+Data module for NLP Lab.
 """
 from .datasets import (
     DatasetInfo,

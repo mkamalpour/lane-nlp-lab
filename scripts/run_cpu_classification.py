@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """
-LANE Lab - CPU-Friendly Complete Classification Runner
+NLP Lab - CPU-Friendly Complete Classification Runner
 Unified, customizable script for running classic ML experiments on all 7 datasets.
 
 Usage:
@@ -201,7 +201,7 @@ def run_experiments(tasks, n_jobs=-1, verbose=10):
 def generate_report(df, output_path):
     """Generate markdown report."""
     with open(output_path, 'w') as f:
-        f.write("# LANE Lab - CPU Classification Report\n\n")
+        f.write("# NLP Lab - CPU Classification Report\n\n")
         f.write(f"**Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
         f.write(f"**Total Experiments:** {len(df):,}\n\n")
         
@@ -274,7 +274,7 @@ def save_config(args, output_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='LANE Lab CPU Classification Runner')
+    parser = argparse.ArgumentParser(description='NLP Lab CPU Classification Runner')
     
     # Dataset selection
     parser.add_argument('--datasets', nargs='+', 
@@ -365,7 +365,7 @@ def main():
     
     # Print run summary
     print("="*70)
-    print("LANE LAB CPU CLASSIFICATION")
+    print("NLP LAB CPU CLASSIFICATION")
     print("="*70)
     print(f"Datasets: {args.datasets}")
     print(f"Models: {args.models}")

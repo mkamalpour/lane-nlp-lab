@@ -1,4 +1,4 @@
-# LANE Lab Configuration
+# NLP Lab Configuration
 # Copy to config.local.yaml and modify for local overrides
 
 defaults:
@@ -22,9 +22,9 @@ hardware:
 
 # Data configuration
 data:
-  cache_dir: "H:/Lane_cache/datasets"
-  hf_cache_dir: "H:/Lane_cache/huggingface"
-  torch_cache_dir: "H:/Lane_cache/torch"
+  cache_dir: "H:/NLP_cache/datasets"
+  hf_cache_dir: "H:/NLP_cache/huggingface"
+  torch_cache_dir: "H:/NLP_cache/torch"
   max_length: 512
   train_split: "train"
   val_split: "validation"

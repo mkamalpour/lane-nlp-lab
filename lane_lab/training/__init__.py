@@ -1,5 +1,5 @@
 """
-Training module for LANE Lab.
+Training module for NLP Lab.
 """
 from .trainer import (
     TrainingConfig,

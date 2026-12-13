@@ -16,6 +16,8 @@ import logging
 import xxhash
 import threading
 
+from lane_lab.utils.paths import CACHE_ROOT
+
 logger = logging.getLogger(__name__)
 
 
@@ -39,7 +41,7 @@ class CacheManager:
     
     def __init__(
         self,
-        cache_dir: str = "H:/Lane_cache",
+        cache_dir: str | Path = CACHE_ROOT,
         max_size_gb: float = 100,
         compression: str = "zstd",  # none, gzip, lz4, zstd
         deduplicate: bool = True,

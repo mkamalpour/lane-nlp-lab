@@ -1,8 +1,10 @@
-"""Shared storage locations for LANE Lab."""
+"""Shared storage locations for NLP Lab."""
 import os
 from pathlib import Path
 
-CACHE_ROOT = Path(os.environ.get("LANE_CACHE_ROOT", "H:/Lane_cache")).expanduser().resolve()
+CACHE_ROOT = Path(
+    os.environ.get("NLP_CACHE_ROOT") or os.environ.get("LANE_CACHE_ROOT") or "H:/NLP_cache"
+).expanduser().resolve()
 DATASETS_DIR = CACHE_ROOT / "datasets"
 RESULTS_DIR = CACHE_ROOT / "results"
 

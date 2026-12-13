@@ -1,5 +1,5 @@
 """
-LANE Lab - Main entry point.
+NLP Lab - Main entry point.
 """
 from lane_lab.utils.paths import configure_cache
 

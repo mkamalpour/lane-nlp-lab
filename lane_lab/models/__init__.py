@@ -1,5 +1,5 @@
 """
-Models module for LANE Lab.
+Models module for NLP Lab.
 """
 from .classic import (
     ClassicTextClassifier,
