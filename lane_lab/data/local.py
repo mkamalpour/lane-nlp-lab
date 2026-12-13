@@ -6,22 +6,28 @@ import numpy as np
 import pandas as pd
 
 
+def read_local_table(path):
+    """Read a supported local text dataset."""
+    if not path:
+        raise ValueError("Upload a CSV, JSONL, or Parquet file.")
+    suffix = Path(path).suffix.lower()
+    if suffix == ".csv":
+        return pd.read_csv(path, dtype=str, keep_default_na=False)
+    if suffix == ".jsonl":
+        return pd.read_json(path, lines=True, dtype=False, convert_dates=False)
+    if suffix == ".parquet":
+        return pd.read_parquet(path)
+    raise ValueError("Upload a CSV, JSONL, or Parquet file.")
+
+
 def load_local_splits(path, text_column, label_column, seed):
     """Return seeded per-class splits and the count of unusable rows."""
-    if not path:
-        raise ValueError("Upload a CSV or JSONL file.")
     if not text_column or not label_column or text_column == label_column:
         raise ValueError("Enter distinct text and label column names.")
     if seed is None:
         raise ValueError("Enter a split seed.")
 
-    suffix = Path(path).suffix.lower()
-    if suffix == ".csv":
-        frame = pd.read_csv(path, dtype=str, keep_default_na=False)
-    elif suffix == ".jsonl":
-        frame = pd.read_json(path, lines=True, dtype=False, convert_dates=False)
-    else:
-        raise ValueError("Upload a CSV or JSONL file.")
+    frame = read_local_table(path)
     missing = {text_column, label_column} - set(frame.columns)
     if missing:
         raise ValueError(f"Columns not found: {', '.join(sorted(missing))}.")

@@ -12,6 +12,7 @@ from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
 from lane_lab.data.local import load_local_splits
 from lane_lab.data.noise import make_noisy_labels
 from lane_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
+from lane_lab.models.corpus import cluster_corpus, index_corpus, search_corpus
 from lane_lab.models.lane import LANEConfig, run_lane_experiment
 from lane_lab.training.trainer import get_device
 from lane_lab.utils.paths import DATASETS_DIR
@@ -207,6 +208,24 @@ def _run_lane(state, dataset, method, rate, seed, variant, backbone, epochs, bat
     )
 
 
+def _index_corpus(path, text_column):
+    try:
+        corpus = index_corpus(path, text_column)
+    except (OSError, ValueError) as exc:
+        raise gr.Error(str(exc)) from exc
+    status = f"Indexed {len(corpus['texts']):,} documents."
+    return corpus, status, None, None
+
+
+def _explore_corpus(action, corpus, *args):
+    if corpus is None:
+        raise gr.Error("Build the corpus index first.")
+    try:
+        return action(corpus, *args)
+    except ValueError as exc:
+        raise gr.Error(str(exc)) from exc
+
+
 def build_ui():
     """Build the workbench and bind controls to their backend."""
     has_cuda = torch.cuda.is_available()
@@ -221,7 +240,7 @@ def build_ui():
         state = gr.State(None)
         gr.HTML(
             '<header id="masthead"><h1>NLP Lab</h1>'
-            '<p>Text dataset audits, classification, and label-noise experiments</p></header>'
+            '<p>Text dataset audits, search, clustering, and classification experiments</p></header>'
         )
         with gr.Row(elem_classes=["workbench-controls"]):
             dataset = gr.Dropdown(
@@ -237,7 +256,9 @@ def build_ui():
         with gr.Tabs():
             with gr.Tab("Dataset audit"):
                 with gr.Column(visible=False) as upload_fields:
-                    upload = gr.File(label="Text dataset", file_types=[".csv", ".jsonl"], type="filepath")
+                    upload = gr.File(
+                        label="Text dataset", file_types=[".csv", ".jsonl", ".parquet"], type="filepath",
+                    )
                     with gr.Row():
                         text_column = gr.Textbox(value="text", label="Text column")
                         label_column = gr.Textbox(value="label", label="Label column")
@@ -288,6 +309,37 @@ def build_ui():
                 lane_status = gr.Markdown()
                 lane_metrics = gr.Dataframe(label="Test metrics", interactive=False)
                 lane_history = gr.Dataframe(label="Epoch history", interactive=False)
+
+            with gr.Tab("Explore text"):
+                corpus_state = gr.State()
+                corpus_file = gr.File(
+                    label="Corpus", file_types=[".csv", ".jsonl", ".parquet"], type="filepath",
+                )
+                corpus_column = gr.Textbox(value="text", label="Text column")
+                index = gr.Button("Build text index", variant="primary")
+                index_status = gr.Markdown()
+                with gr.Row():
+                    query = gr.Textbox(label="Search query")
+                    search = gr.Button("Search")
+                hits = gr.Dataframe(label="Search results", interactive=False, wrap=True)
+                with gr.Row():
+                    count = gr.Slider(2, 20, value=5, step=1, label="Clusters")
+                    cluster = gr.Button("Find document clusters")
+                clusters = gr.Dataframe(label="Cluster summaries", interactive=False, wrap=True)
+                corpus_outputs = [corpus_state, index_status, hits, clusters]
+                for field in (corpus_file, corpus_column):
+                    field.change(lambda: (None, None, None, None), outputs=corpus_outputs)
+                index.click(_index_corpus, [corpus_file, corpus_column], corpus_outputs)
+                search.click(
+                    lambda corpus, text: _explore_corpus(search_corpus, corpus, text),
+                    [corpus_state, query], hits,
+                )
+                cluster.click(
+                    lambda corpus, groups, random_seed: _explore_corpus(
+                        cluster_corpus, corpus, int(groups), int(random_seed or 0),
+                    ),
+                    [corpus_state, count, seed], clusters,
+                )
 
         controls = [state, dataset, method, rate, seed]
         results = [noise_status, noise_plot, classic_status, classic_metrics, classic_plot,

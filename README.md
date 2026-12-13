@@ -1,6 +1,6 @@
 ﻿# NLP Lab
 
-A local NLP workbench for auditing text datasets, comparing TF-IDF classifiers, and studying learning with noisy labels. LANE is one of the training methods available in the lab.
+A local NLP workbench for exploring text corpora, comparing classifiers, and reproducing sentiment and label-noise experiments.
 
 ## Run locally
 
@@ -10,9 +10,13 @@ A local NLP workbench for auditing text datasets, comparing TF-IDF classifiers, 
 
 Open `http://127.0.0.1:7860`. The app uses the prepared datasets and model caches under `H:\NLP_cache`.
 
-In **Dataset**, choose **Upload your own** to classify text from a CSV or JSONL file. In **Dataset audit**, enter the names of the text and label columns, then click **Load and audit dataset**. Each row represents one document with one class label. Provide at least two classes with three usable rows each. The app skips blank text or labels and uses the split seed to put examples of each class in training, validation, and test. Review the overlap audit before interpreting scores, especially when documents repeat across rows.
+In **Dataset**, choose **Upload your own** to classify text from a CSV, JSONL, or Parquet file. In **Dataset audit**, enter the names of the text and label columns, then click **Load and audit dataset**. Each row represents one document with one class label. Provide at least two classes with three usable rows each. The app skips blank text or labels and uses the split seed to put examples of each class in training, validation, and test. Review the overlap audit before interpreting scores, especially when documents repeat across rows.
 
 Use **Classical baselines** for TF-IDF classification. Training starts with 0% added label noise. Increase it to compare robustness under noise or use the **LANE experiments** tab to compare training objectives.
+
+Use **Explore text** with a labeled or unlabeled CSV, JSONL, or Parquet file. Select its text column and build the index. Search ranks up to ten matching rows by TF-IDF cosine similarity. Clustering summarizes document groups with their sizes, top terms, and a representative document. Search uses word overlap, and cluster IDs are exploratory.
+
+The current workflows cover corpus search, clustering, single-label text classification, sentiment ensembles, and label-noise experiments. Named entity recognition, translation, summarization, and text generation are outside the current workflow set.
 
 For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#workbench).
 
@@ -37,6 +41,8 @@ For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#wo
 4. Evaluate on the held-out test split. Results include accuracy, macro-F1, and weighted F1. The matched CPU benchmark writes per-run metrics, timing, and available noise-detection diagnostics to the cache.
 
 ## Experiment documentation
+
+- [GenSent reproduction](docs/GENSENT.md) covers the cached sentiment datasets, genetic ensemble workflow, and lightweight and full run settings.
 
 - [Assignment report](docs/REPORT.md) explains the findings and how the local study relates to the LANE paper.
 - [Benchmark results](docs/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
