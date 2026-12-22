@@ -7,15 +7,15 @@ import plotly.graph_objects as go
 import torch
 from sklearn.metrics import confusion_matrix
 
-from lane_lab.data.audit import audit_splits
-from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
-from lane_lab.data.local import load_local_splits
-from lane_lab.data.noise import make_noisy_labels
-from lane_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
-from lane_lab.models.corpus import cluster_corpus, index_corpus, search_corpus
-from lane_lab.models.lane import LANEConfig, run_lane_experiment
-from lane_lab.training.trainer import get_device
-from lane_lab.utils.paths import DATASETS_DIR
+from nlp_lab.data.audit import audit_splits
+from nlp_lab.data.datasets import get_dataset_info, load_dataset_splits
+from nlp_lab.data.local import load_local_splits
+from nlp_lab.data.noise import make_noisy_labels
+from nlp_lab.models.classic import CLASSIC_MODEL_CONFIGS, ClassicTextClassifier
+from nlp_lab.models.corpus import cluster_corpus, index_corpus, search_corpus
+from nlp_lab.models.lane import LANEConfig, run_lane_experiment
+from nlp_lab.training.trainer import get_device
+from nlp_lab.utils.paths import DATASETS_DIR
 
 DATASETS = ("sst5", "goemotions", "agnews", "dbpedia", "imdb", "yahoo", "yelp")
 LOCAL_DATASET = "local"

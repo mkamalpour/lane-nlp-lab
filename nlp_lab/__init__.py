@@ -209,7 +209,7 @@ def quick_start():
        # Then open http://localhost:7860
     
     3. Run experiment programmatically:
-       from lane_lab import *
+       from nlp_lab import *
        
        # Load dataset
        data = load_dataset_splits("sst5")
@@ -223,7 +223,7 @@ def quick_start():
        result = run_lane_experiment(config, ...)
     
     4. Check cache:
-       from lane_lab.utils import get_cache_manager
+       from nlp_lab.utils import get_cache_manager
        cache = get_cache_manager()
        print(cache.get_stats())
     """

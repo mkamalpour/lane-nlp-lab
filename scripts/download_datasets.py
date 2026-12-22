@@ -7,8 +7,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lane_lab.data.datasets import ALL_DATASETS, LANE_DATASETS, download_dataset
-from lane_lab.utils.paths import DATASETS_DIR
+from nlp_lab.data.datasets import ALL_DATASETS, LANE_DATASETS, download_dataset
+from nlp_lab.utils.paths import DATASETS_DIR
 
 
 def main():

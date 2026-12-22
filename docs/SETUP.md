@@ -21,11 +21,11 @@ In the LANE tab, the device selector shows the detected GPU when CUDA is availab
 
 | Path | Purpose |
 |---|---|
-| lane_lab/data | Cached dataset adapters, diagnostics and noise injection |
-| lane_lab/models | TF-IDF classifiers, reusable CNN/RNN models and the LANE training path |
-| lane_lab/training | Shared training utilities and evaluation metrics |
-| lane_lab/experiments | Run metadata and result tracking |
-| lane_lab/ui | Gradio workbench |
+| nlp_lab/data | Cached dataset adapters, diagnostics and noise injection |
+| nlp_lab/models | TF-IDF classifiers, reusable CNN/RNN models and the LANE training path |
+| nlp_lab/training | Shared training utilities and evaluation metrics |
+| nlp_lab/experiments | Run metadata and result tracking |
+| nlp_lab/ui | Gradio workbench |
 | H:\NLP_cache\dataset | Original supplied archives |
 | H:\NLP_cache\datasets | Prepared splits and Hugging Face dataset downloads |
 | H:\NLP_cache\huggingface | BERT weights and tokenizer |
@@ -43,14 +43,14 @@ The downloader defaults to SST-5 and GoEmotions. It reuses existing prepared cop
 & H:\NLP_cache\env\python.exe -B scripts/download_datasets.py sst5 goemotions
 ```
 
-See [REPORT.md](REPORT.md) for the assignment results, methodology and limits.
-See [DATASET_ANALYSIS.md](DATASET_ANALYSIS.md) for the complete current cache audit. To regenerate it, run the following from the repository root.
+See [REPORT.md](lane/REPORT.md) for the assignment results, methodology and limits.
+See [DATASET_ANALYSIS.md](lane/DATASET_ANALYSIS.md) for the complete current cache audit. To regenerate it, run the following from the repository root.
 
 ```powershell
 & H:\NLP_cache\env\python.exe -B scripts/report_dataset_audit.py
 ```
 
-The [historical evidence](BENCHMARK_RESULTS.md#historical-evidence) records where to retrieve the original CPU pilot recipe and assignment tables.
+The [historical evidence](lane/BENCHMARK_RESULTS.md#historical-evidence) records where to retrieve the original CPU pilot recipe and assignment tables.
 
 ## Replay the current benchmarks
 
@@ -71,7 +71,7 @@ $laneResults = 'H:\NLP_cache\results'
 & $laneGpu -B scripts/run_gpu_lane_pair.py --train-size 0 --eval-size 0 --batch-size 16 --fp32 --output "$laneResults\sst5-gpu-pair-full-replay.jsonl"
 ```
 
-The neural comparison defaults to 4,096 training rows, three epochs, seeds 0–2, and 0%, 20%, and 40% requested label noise. The BERT command uses 20% requested noise and one epoch by default. Run one GPU job at a time. See the [benchmark appendix](BENCHMARK_RESULTS.md) for the numerical results and exact evidence files.
+The neural comparison defaults to 4,096 training rows, three epochs, seeds 0–2, and 0%, 20%, and 40% requested label noise. The BERT command uses 20% requested noise and one epoch by default. Run one GPU job at a time. See the [benchmark appendix](lane/BENCHMARK_RESULTS.md) for the numerical results and exact evidence files.
 
 To replay the three-seed SST-5 comparison, use the same environment variables and run each pair sequentially.
 

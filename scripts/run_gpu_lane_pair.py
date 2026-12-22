@@ -7,16 +7,16 @@ from pathlib import Path
 from time import perf_counter
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lane_lab.utils.paths import configure_cache
+from nlp_lab.utils.paths import configure_cache
 
 configure_cache()
 
 import torch
 from sklearn.model_selection import train_test_split
 
-from lane_lab.data.datasets import load_dataset_splits
-from lane_lab.data.noise import make_noisy_labels
-from lane_lab.models.lane import LANEConfig, run_lane_experiment
+from nlp_lab.data.datasets import load_dataset_splits
+from nlp_lab.data.noise import make_noisy_labels
+from nlp_lab.models.lane import LANEConfig, run_lane_experiment
 
 
 def main():

@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lane-lab"
+name = "nlp-lab"
 version = "1.0.0"
 description = "NLP Lab - Text classification and label-noise experiments"
 readme = "README.md"
@@ -80,7 +80,7 @@ docs = [
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["lane_lab*"]
+include = ["nlp_lab*"]
 
 [tool.ruff]
 line-length = 100

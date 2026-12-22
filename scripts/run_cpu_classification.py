@@ -35,10 +35,10 @@ warnings.filterwarnings('ignore')
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from lane_lab.data.datasets import load_dataset_splits
-from lane_lab.data.noise import make_noisy_labels
-from lane_lab.models.classic import ClassicTextClassifier, ALL_MODEL_CONFIGS
-from lane_lab.utils.paths import RESULTS_DIR
+from nlp_lab.data.datasets import load_dataset_splits
+from nlp_lab.data.noise import make_noisy_labels
+from nlp_lab.models.classic import ClassicTextClassifier, ALL_MODEL_CONFIGS
+from nlp_lab.utils.paths import RESULTS_DIR
 from sklearn.model_selection import train_test_split
 from joblib import Parallel, delayed
 

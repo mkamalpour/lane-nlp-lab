@@ -24,14 +24,14 @@ For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#wo
 
 | Area | Where to start | What it does |
 |---|---|---|
-| Workbench | [app.py](app.py), [ui/app.py](lane_lab/ui/app.py) | The entry point configures storage and starts Gradio. The UI manages the selected dataset, displays audits and corruption previews, and calls the classical and LANE training paths. |
-| Dataset loading | [datasets.py](lane_lab/data/datasets.py) | Maps dataset names to source columns and prepared splits. It standardizes text and labels and handles dataset-specific choices such as single-label GoEmotions and Yahoo Answers title-plus-body text. |
-| Audits and label noise | [audit.py](lane_lab/data/audit.py), [noise.py](lane_lab/data/noise.py) | The audit checks class counts, text length, blanks, repeated text, label conflicts, and split overlap. The noise module applies seeded corruption and reports the realized fraction of changed labels. |
-| Classical and neural classifiers | [classic.py](lane_lab/models/classic.py), [neural.py](lane_lab/models/neural.py) | The classical path fits TF-IDF from training text and supports validation-based tuning. The neural module defines reusable CNN, RNN, and LSTM classifiers used in the CPU experiments. |
-| LANE | [lane.py](lane_lab/models/lane.py) | Implements mean-embedding and BERT backbones, ordinary cross-entropy, auxiliary label probabilities, per-example margin tracking, and loss reweighting. It also exposes the local ablation variants. |
-| Training and results | [trainer.py](lane_lab/training/trainer.py), [runner.py](lane_lab/experiments/runner.py) | The trainer supplies shared training and evaluation utilities. The experiment runner defines configurations and saves metrics, predictions, and confusion matrices when available. |
+| Workbench | [app.py](app.py), [ui/app.py](nlp_lab/ui/app.py) | The entry point configures storage and starts Gradio. The UI manages the selected dataset, displays audits and corruption previews, and calls the classical and LANE training paths. |
+| Dataset loading | [datasets.py](nlp_lab/data/datasets.py) | Maps dataset names to source columns and prepared splits. It standardizes text and labels and handles dataset-specific choices such as single-label GoEmotions and Yahoo Answers title-plus-body text. |
+| Audits and label noise | [audit.py](nlp_lab/data/audit.py), [noise.py](nlp_lab/data/noise.py) | The audit checks class counts, text length, blanks, repeated text, label conflicts, and split overlap. The noise module applies seeded corruption and reports the realized fraction of changed labels. |
+| Classical and neural classifiers | [classic.py](nlp_lab/models/classic.py), [neural.py](nlp_lab/models/neural.py) | The classical path fits TF-IDF from training text and supports validation-based tuning. The neural module defines reusable CNN, RNN, and LSTM classifiers used in the CPU experiments. |
+| LANE | [lane.py](nlp_lab/models/lane.py) | Implements mean-embedding and BERT backbones, ordinary cross-entropy, auxiliary label probabilities, per-example margin tracking, and loss reweighting. It also exposes the local ablation variants. |
+| Training and results | [trainer.py](nlp_lab/training/trainer.py), [runner.py](nlp_lab/experiments/runner.py) | The trainer supplies shared training and evaluation utilities. The experiment runner defines configurations and saves metrics, predictions, and confusion matrices when available. |
 | Command-line workflows | [download_datasets.py](scripts/download_datasets.py), [report_dataset_audit.py](scripts/report_dataset_audit.py), [run_cpu_classification.py](scripts/run_cpu_classification.py), [run_cpu_benchmark.py](scripts/run_cpu_benchmark.py) | Prepare datasets, generate the seven-dataset audit, run standalone TF-IDF suites, or replay the matched classifier and LANE benchmark. |
-| Storage | [paths.py](lane_lab/utils/paths.py) | Defines the cache root and shared dataset, model, temporary-file, and results locations. Set `NLP_CACHE_ROOT` to use a different cache root. |
+| Storage | [paths.py](nlp_lab/utils/paths.py) | Defines the cache root and shared dataset, model, temporary-file, and results locations. Set `NLP_CACHE_ROOT` to use a different cache root. |
 
 ### How a run works
 
@@ -42,9 +42,9 @@ For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#wo
 
 ## Experiment documentation
 
-- [GenSent reproduction](docs/GENSENT.md) covers the cached sentiment datasets, genetic ensemble workflow, and lightweight and full run settings.
+- [GenSent reproduction](docs/gensent/GENSENT.md) covers the cached sentiment datasets, genetic ensemble workflow, and lightweight and full run settings.
 
-- [Assignment report](docs/REPORT.md) explains the findings and how the local study relates to the LANE paper.
-- [Benchmark results](docs/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
-- [Seven-dataset analysis](docs/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.
+- [Assignment report](docs/lane/REPORT.md) explains the findings and how the local study relates to the LANE paper.
+- [Benchmark results](docs/lane/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
+- [Seven-dataset analysis](docs/lane/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.
 - [Setup guide](docs/SETUP.md) covers the Windows environment and cache layout.

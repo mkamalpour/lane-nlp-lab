@@ -30,4 +30,4 @@ The local runs establish that the core method trains on the GTX 1050 Ti and show
 |---|---|
 | [Benchmark results](BENCHMARK_RESULTS.md) | Numerical appendix with methods, per-seed BERT results, CPU ablations, timing, memory, and evidence provenance |
 | [Dataset analysis](DATASET_ANALYSIS.md) | Split sizes, labels, text lengths, and quality checks for all seven cached datasets |
-| [Setup and replay](SETUP.md) | Windows environments, cache layout, and commands for reproducing the current benchmarks |
+| [Setup and replay](../SETUP.md) | Windows environments, cache layout, and commands for reproducing the current benchmarks |

@@ -511,7 +511,7 @@ class LANETrainer:
             total_loss += loss.item()
             num_batches += 1
             
-        from lane_lab.training.trainer import compute_classification_metrics
+        from nlp_lab.training.trainer import compute_classification_metrics
         metrics = compute_classification_metrics(
             np.array(all_labels), np.array(all_preds), 
             labels=list(range(self.num_classes))
@@ -650,7 +650,7 @@ def run_lane_experiment(config: LANEConfig, train_texts: List[str], train_labels
                        noisy_labels: np.ndarray,
                        tokenizer, class_names: List[str]) -> Dict[str, Any]:
     """Run a complete LANE experiment."""
-    from lane_lab.training.trainer import set_seed
+    from nlp_lab.training.trainer import set_seed
 
     set_seed(config.seed)
     if config.aug_factor:

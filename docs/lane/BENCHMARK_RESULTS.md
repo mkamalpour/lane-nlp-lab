@@ -149,7 +149,7 @@ The PC ran CUDA PyTorch 2.5.1+cu121 on an NVIDIA GTX 1050 Ti with 4 GB of VRAM a
 | `sst5-gpu-paired-3epoch-seed-{0,1,2}-20261211.jsonl` | 6 |
 | `cpu-benchmark\matched-8000-20261211.csv` | 144 supplementary CPU runs |
 
-See [Setup and replay](SETUP.md) for executable commands. Per-run evidence includes the split sizes, seeds, realized noise, accuracy, macro-F1, and weighted F1. GPU runs also record peak memory. Datasets, weights, environments, and generated scores live in the cache.
+See [Setup and replay](../SETUP.md) for executable commands. Per-run evidence includes the split sizes, seeds, realized noise, accuracy, macro-F1, and weighted F1. GPU runs also record peak memory. Datasets, weights, environments, and generated scores live in the cache.
 
 ## Historical evidence
 

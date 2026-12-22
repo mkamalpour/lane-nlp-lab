@@ -13,7 +13,7 @@ import pandas as pd
 import logging
 import uuid
 
-from lane_lab.utils.paths import RESULTS_DIR
+from nlp_lab.utils.paths import RESULTS_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -304,7 +304,7 @@ def run_classic_experiment(
     class_names: List[str],
 ) -> Dict[str, Any]:
     """Run classic ML experiment."""
-    from lane_lab.models.classic import ClassicTextClassifier, get_available_models
+    from nlp_lab.models.classic import ClassicTextClassifier, get_available_models
     
     model_key = config.model_config.get("model_key", "logistic_regression")
     tune = config.model_config.get("tune", True)
@@ -349,7 +349,7 @@ def run_lane_experiment(
     tokenizer,
 ) -> Dict[str, Any]:
     """Run LANE experiment."""
-    from lane_lab.models.lane import LANEConfig, run_lane_experiment as run_lane
+    from nlp_lab.models.lane import LANEConfig, run_lane_experiment as run_lane
     
     lane_config = LANEConfig(**config.model_config)
     
@@ -398,8 +398,8 @@ def run_comparison_experiment(
     models: List[str] = None,
 ) -> Dict[str, Any]:
     """Run comparison experiment across multiple models, noise rates, seeds."""
-    from lane_lab.models.classic import run_classic_baselines
-    from lane_lab.data.noise import make_noisy_labels
+    from nlp_lab.models.classic import run_classic_baselines
+    from nlp_lab.data.noise import make_noisy_labels
     
     if noise_rates is None:
         noise_rates = [0, 0.1, 0.2, 0.4]

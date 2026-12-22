@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 import pandas as pd
 import numpy as np
 
-from lane_lab.utils.paths import DATASETS_DIR, configure_cache
+from nlp_lab.utils.paths import DATASETS_DIR, configure_cache
 
 configure_cache()
 

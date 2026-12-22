@@ -17,12 +17,12 @@ from torch.utils.data import DataLoader, TensorDataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lane_lab.data.datasets import load_dataset_splits
-from lane_lab.data.noise import make_noisy_labels
-from lane_lab.models.lane import LANEConfig, run_lane_experiment
-from lane_lab.models.neural import NeuralModelConfig, create_model
-from lane_lab.training.trainer import compute_classification_metrics, set_seed
-from lane_lab.utils.paths import RESULTS_DIR
+from nlp_lab.data.datasets import load_dataset_splits
+from nlp_lab.data.noise import make_noisy_labels
+from nlp_lab.models.lane import LANEConfig, run_lane_experiment
+from nlp_lab.models.neural import NeuralModelConfig, create_model
+from nlp_lab.training.trainer import compute_classification_metrics, set_seed
+from nlp_lab.utils.paths import RESULTS_DIR
 
 METRICS = ("accuracy", "macro_f1", "weighted_f1")
 VARIANTS = ("ce", "lane", "lane_sim", "lane_alm")

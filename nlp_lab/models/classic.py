@@ -337,7 +337,7 @@ class ClassicTextClassifier:
     def evaluate(self, X: List[str], y: np.ndarray) -> Dict[str, float]:
         """Evaluate on test data."""
         preds = self.predict(X)
-        from lane_lab.training.trainer import compute_classification_metrics
+        from nlp_lab.training.trainer import compute_classification_metrics
         return compute_classification_metrics(y, preds, labels=self.classes_)
 
 
@@ -351,7 +351,7 @@ def run_classic_baselines(
     tune: bool = True,
 ) -> pd.DataFrame:
     """Run classic baseline experiments."""
-    from lane_lab.data.noise import make_noisy, class_similarity, KINDS
+    from nlp_lab.data.noise import make_noisy, class_similarity, KINDS
     
     if models is None:
         models = ["naive_bayes", "logistic_regression", "linear_svm"]

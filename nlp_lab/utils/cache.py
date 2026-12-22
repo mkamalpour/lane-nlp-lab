@@ -16,7 +16,7 @@ import logging
 import xxhash
 import threading
 
-from lane_lab.utils.paths import CACHE_ROOT
+from nlp_lab.utils.paths import CACHE_ROOT
 
 logger = logging.getLogger(__name__)
 

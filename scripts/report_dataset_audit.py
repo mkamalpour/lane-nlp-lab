@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from lane_lab.data.audit import audit_splits
-from lane_lab.data.datasets import get_dataset_info, load_dataset_splits
+from nlp_lab.data.audit import audit_splits
+from nlp_lab.data.datasets import get_dataset_info, load_dataset_splits
 
 DATASETS = {
     "sst5": "Five ordered sentiment categories from very negative to very positive.",

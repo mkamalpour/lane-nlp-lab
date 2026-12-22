@@ -5,7 +5,7 @@ import pandas as pd
 from sklearn.cluster import MiniBatchKMeans
 from sklearn.feature_extraction.text import TfidfVectorizer
 
-from lane_lab.data.local import read_local_table
+from nlp_lab.data.local import read_local_table
 
 
 def index_corpus(path, text_column):
