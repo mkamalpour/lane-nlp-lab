@@ -43,14 +43,14 @@ The downloader defaults to SST-5 and GoEmotions. It reuses existing prepared cop
 & H:\NLP_cache\env\python.exe -B scripts/download_datasets.py sst5 goemotions
 ```
 
-See [REPORT.md](lane/REPORT.md) for the assignment results, methodology and limits.
-See [DATASET_ANALYSIS.md](lane/DATASET_ANALYSIS.md) for the complete current cache audit. To regenerate it, run the following from the repository root.
+See [REPORT.md](step1/REPORT.md) for the assignment results, methodology and limits.
+See [DATASET_ANALYSIS.md](step1/DATASET_ANALYSIS.md) for the complete current cache audit. To regenerate it, run the following from the repository root.
 
 ```powershell
 & H:\NLP_cache\env\python.exe -B scripts/report_dataset_audit.py
 ```
 
-The [historical evidence](lane/BENCHMARK_RESULTS.md#historical-evidence) records where to retrieve the original CPU pilot recipe and assignment tables.
+The [historical evidence](step1/BENCHMARK_RESULTS.md#historical-evidence) records where to retrieve the original CPU pilot recipe and assignment tables.
 
 ## Replay the current benchmarks
 

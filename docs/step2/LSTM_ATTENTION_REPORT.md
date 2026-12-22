@@ -62,4 +62,4 @@ Each run records:
 - `nlp_lab/models/neural.py` — `LSTMWithAttentionClassifier` class + factory registration
   as `model_type="lstm_attention"`
 - `scripts/run_lstm_attention.py` — training script for the assignment
-- `docs/lane/LSTM_ATTENTION_REPORT.md` — this report
+- `docs/step2/LSTM_ATTENTION_REPORT.md` — this report

@@ -31,18 +31,18 @@ This work is split into two steps, kept in separate documents so they are not mi
 | Step | What it covers | Document |
 |------|----------------|----------|
 | **Step 1** | Dataset analysis + classical ML + deep learning classification on the LANE paper datasets (SST-5, GoEmotions), with seeded label noise and LANE comparison | This file (REPORT.md), [DATASET_ANALYSIS.md](DATASET_ANALYSIS.md), [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md) |
-| **Step 2** | LSTM with Attention mechanism applied to the same LANE paper classification task (teacher's new assignment) | [LSTM_ATTENTION_REPORT.md](LSTM_ATTENTION_REPORT.md) + [scripts/run_lstm_attention.py](../scripts/run_lstm_attention.py) |
-| **Step 3** | Reproduction — re-run the full LANE paper protocol (all noise rates, seeds, both datasets) and verify the results match the paper's findings | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py`, `docs/lane/BENCHMARK_RESULTS.md` |
+| **Step 2** | LSTM with Attention mechanism applied to the same LANE paper classification task (teacher's new assignment) | [LSTM_ATTENTION_REPORT.md](../step2/LSTM_ATTENTION_REPORT.md) + [scripts/run_lstm_attention.py](../scripts/run_lstm_attention.py) |
+| **Step 3** | Reproduction — re-run the full LANE paper protocol (all noise rates, seeds, both datasets) and verify the results match the paper's findings | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py`, [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md) |
 
 ## Which code is responsible for what
 
 | Part of assignment | Code/files responsible |
 |---|---|
-| Step 1 — Dataset analysis | `nlp_lab/data/audit.py`, `nlp_lab/data/datasets.py`, `scripts/report_dataset_audit.py`, `docs/lane/DATASET_ANALYSIS.md` |
+| Step 1 — Dataset analysis | `nlp_lab/data/audit.py`, `nlp_lab/data/datasets.py`, `scripts/report_dataset_audit.py`, [DATASET_ANALYSIS.md](DATASET_ANALYSIS.md) |
 | Step 1 — Classical classification | `nlp_lab/models/classic.py` (TF-IDF + NB/LR/SVM/RF/XGBoost/LightGBM/CatBoost), `scripts/run_cpu_classification.py` |
 | Step 1 — Deep learning classification | `nlp_lab/models/neural.py` (RNN/LSTM/GRU/CNN/MLP/Self-Attention), `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py` |
 | Step 1 — LANE noisy-label method | `nlp_lab/models/lane.py` (LANE variants: lane/lane_sim/lane_alm/aum_drop/ce), `nlp_lab/training/trainer.py` |
 | Step 1 — Data loading & noise | `nlp_lab/data/datasets.py` (`load_dataset_splits`), `nlp_lab/data/noise.py` (`make_noisy_labels`) |
 | Step 1 — Cache | `nlp_lab/utils/cache.py`, `nlp_lab/utils/paths.py` (root: `H:\NLP_cache`) |
-| Step 2 — LSTM + Attention | `nlp_lab/models/neural.py` (`LSTMWithAttentionClassifier`, `model_type="lstm_attention"`), `scripts/run_lstm_attention.py`, `docs/lane/LSTM_ATTENTION_REPORT.md` |
-| Step 3 — Reproduction | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py`, `docs/lane/BENCHMARK_RESULTS.md` |
+| Step 2 — LSTM + Attention | `nlp_lab/models/neural.py` (`LSTMWithAttentionClassifier`, `model_type="lstm_attention"`), `scripts/run_lstm_attention.py`, [LSTM_ATTENTION_REPORT.md](../step2/LSTM_ATTENTION_REPORT.md) |
+| Step 3 — Reproduction | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py`, [BENCHMARK_RESULTS.md](BENCHMARK_RESULTS.md) |
