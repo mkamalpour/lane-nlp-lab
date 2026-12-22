@@ -68,7 +68,8 @@ def build_loaders(train_texts, train_labels, val_texts, val_labels, test_texts, 
 
 def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
                    epochs: int, batch_size: int, model_type: str, output_path: str,
-                   max_length: int = 256, vocab_size: int = 20000):
+                   max_length: int = 256, vocab_size: int = 20000,
+                   embed_dim: int = 300, hidden_dim: int = 512, num_layers: int = 2):
     """Run a single LSTM+Attention experiment with label noise."""
     set_seed(seed)
     configure_cache()
@@ -111,9 +112,9 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
         name=model_type,
         vocab_size=actual_vocab_size,
         num_classes=num_classes,
-        embed_dim=128,
-        hidden_dim=256,
-        num_layers=2,
+        embed_dim=embed_dim,
+        hidden_dim=hidden_dim,
+        num_layers=num_layers,
         dropout=0.3,
         bidirectional=True,
         max_length=max_length,
@@ -277,6 +278,9 @@ def main():
     parser.add_argument("--seed", type=int, default=0, help="Random seed")
     parser.add_argument("--epochs", type=int, default=10, help="Training epochs")
     parser.add_argument("--batch-size", type=int, default=32, help="Batch size")
+    parser.add_argument("--embed-dim", type=int, default=300, help="Embedding dim")
+    parser.add_argument("--hidden-dim", type=int, default=512, help="Hidden dim")
+    parser.add_argument("--num-layers", type=int, default=2, help="LSTM layers")
     parser.add_argument("--max-length", type=int, default=256, help="Max sequence length")
     parser.add_argument("--vocab-size", type=int, default=20000, help="Vocab size")
     parser.add_argument("--output", type=str, default=None, help="Output JSON path")
@@ -297,6 +301,9 @@ def main():
         output_path=args.output,
         max_length=args.max_length,
         vocab_size=args.vocab_size,
+        embed_dim=args.embed_dim,
+        hidden_dim=args.hidden_dim,
+        num_layers=args.num_layers,
     )
 
 
