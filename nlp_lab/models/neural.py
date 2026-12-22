@@ -100,7 +100,7 @@ class RNNClassifier(nn.Module):
         
         # Handle padding if attention_mask provided
         if attention_mask is not None:
-            lengths = attention_mask.sum(dim=1).cpu()
+            lengths = attention_mask.sum(dim=1).cpu().clamp(min=1)
             packed = nn.utils.rnn.pack_padded_sequence(
                 embedded, lengths, batch_first=True, enforce_sorted=False
             )
@@ -224,7 +224,9 @@ class AttentionPooling(nn.Module):
         weights = self.attention(x).squeeze(-1)  # (batch, seq_len)
         
         if mask is not None:
-            weights = weights.masked_fill(mask == 0, -1e9)
+            # Slice mask to match x's actual sequence length (batch max, not max_length)
+            mask = mask[:, :x.size(1)]
+            weights = weights.masked_fill(mask == 0, float("-inf"))
             
         weights = F.softmax(weights, dim=-1).unsqueeze(-1)  # (batch, seq_len, 1)
         pooled = (x * weights).sum(dim=1)  # (batch, hidden_dim)
@@ -274,7 +276,7 @@ class LSTMWithAttentionClassifier(nn.Module):
         embedded = self.embedding(input_ids)
 
         if attention_mask is not None:
-            lengths = attention_mask.sum(dim=1).cpu()
+            lengths = attention_mask.sum(dim=1).cpu().clamp(min=1)
             packed = nn.utils.rnn.pack_padded_sequence(
                 embedded, lengths, batch_first=True, enforce_sorted=False
             )

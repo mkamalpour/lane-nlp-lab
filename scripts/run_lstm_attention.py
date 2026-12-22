@@ -87,13 +87,14 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
 
     # Apply label noise to training labels only
     noisy_train_labels, realized_rate = make_noisy_labels(
+        texts=train_texts,
+        labels=train_labels,
+        n_classes=num_classes,
         noise_type=noise_type,
         rate=noise_rate,
-        labels=train_labels.tolist(),
         seed=seed,
-        num_classes=num_classes,
     )
-    noisy_train_labels = np.array(noisy_train_labels)
+    noisy_train_labels = np.asarray(noisy_train_labels, dtype=int)
 
     # Build data loaders
     train_loader, val_loader, test_loader, actual_vocab_size = build_loaders(
@@ -144,7 +145,7 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
     warmup_steps = int(train_config.warmup_ratio * num_training_steps)
     from transformers import get_linear_schedule_with_warmup
     scheduler = get_linear_schedule_with_warmup(optimizer, warmup_steps, num_training_steps)
-    scaler = torch.cuda.amp.GradScaler(enabled=train_config.mixed_precision and device.type == "cuda")
+    scaler = torch.amp.GradScaler("cuda", enabled=train_config.mixed_precision and device.type == "cuda")
 
     best_val_f1 = -1.0
     best_state = None
@@ -159,7 +160,7 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
             labels = labels.to(device)
 
             optimizer.zero_grad()
-            with torch.cuda.amp.autocast(enabled=train_config.mixed_precision and device.type == "cuda"):
+            with torch.amp.autocast("cuda", enabled=train_config.mixed_precision and device.type == "cuda"):
                 logits = model(input_ids, attention_mask)
                 loss = torch.nn.functional.cross_entropy(logits, labels)
 
@@ -178,7 +179,7 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
                 input_ids = input_ids.to(device)
                 attention_mask = attention_mask.to(device)
                 labels = labels.to(device)
-                with torch.cuda.amp.autocast(enabled=train_config.mixed_precision and device.type == "cuda"):
+                with torch.amp.autocast("cuda", enabled=train_config.mixed_precision and device.type == "cuda"):
                     logits = model(input_ids, attention_mask)
                     loss = torch.nn.functional.cross_entropy(logits, labels)
                 preds = logits.argmax(dim=1).cpu().numpy()
@@ -210,7 +211,7 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
             input_ids = input_ids.to(device)
             attention_mask = attention_mask.to(device)
             labels = labels.to(device)
-            with torch.cuda.amp.autocast(enabled=train_config.mixed_precision and device.type == "cuda"):
+            with torch.amp.autocast("cuda", enabled=train_config.mixed_precision and device.type == "cuda"):
                 logits = model(input_ids, attention_mask)
                 loss = torch.nn.functional.cross_entropy(logits, labels)
             preds = logits.argmax(dim=1).cpu().numpy()
