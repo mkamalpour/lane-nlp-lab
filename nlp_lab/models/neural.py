@@ -231,6 +231,66 @@ class AttentionPooling(nn.Module):
         return pooled
 
 
+class LSTMWithAttentionClassifier(nn.Module):
+    """LSTM with Attention mechanism for text classification.
+
+    Processes the token sequence with a bidirectional LSTM, then applies
+    attention pooling over the LSTM hidden states to weight important words
+    before the final classification layer.
+    """
+
+    def __init__(self, config: NeuralModelConfig):
+        super().__init__()
+        self.config = config
+
+        self.embedding = EmbeddingLayer(config)
+
+        rnn_output_dim = config.hidden_dim * (2 if config.bidirectional else 1)
+
+        self.lstm = nn.LSTM(
+            input_size=config.embed_dim,
+            hidden_size=config.hidden_dim,
+            num_layers=config.num_layers,
+            dropout=config.dropout if config.num_layers > 1 else 0,
+            bidirectional=config.bidirectional,
+            batch_first=True,
+        )
+
+        self.attention = AttentionPooling(rnn_output_dim)
+
+        self.classifier = nn.Sequential(
+            nn.Dropout(config.dropout),
+            nn.Linear(rnn_output_dim, config.hidden_dim),
+            nn.ReLU(),
+            nn.Dropout(config.dropout),
+            nn.Linear(config.hidden_dim, config.num_classes),
+        )
+
+    def forward(
+        self,
+        input_ids: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        embedded = self.embedding(input_ids)
+
+        if attention_mask is not None:
+            lengths = attention_mask.sum(dim=1).cpu()
+            packed = nn.utils.rnn.pack_padded_sequence(
+                embedded, lengths, batch_first=True, enforce_sorted=False
+            )
+            packed_output, _ = self.lstm(packed)
+            output, _ = nn.utils.rnn.pad_packed_sequence(
+                packed_output, batch_first=True
+            )
+            pooled = self.attention(output, attention_mask)
+        else:
+            output, _ = self.lstm(embedded)
+            pooled = self.attention(output)
+
+        logits = self.classifier(pooled)
+        return logits
+
+
 class SelfAttentionClassifier(nn.Module):
     """Self-attention based classifier (Transformer-lite)."""
     
@@ -298,6 +358,8 @@ def create_model(model_type: str, config: NeuralModelConfig, **kwargs) -> nn.Mod
     
     if model_type in ["rnn", "lstm", "gru"]:
         return RNNClassifier(config, rnn_type=model_type)
+    elif model_type == "lstm_attention":
+        return LSTMWithAttentionClassifier(config)
     elif model_type == "cnn":
         return CNNClassifier(config, **kwargs)
     elif model_type == "mlp":
