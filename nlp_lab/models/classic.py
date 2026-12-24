@@ -351,7 +351,7 @@ def run_classic_baselines(
     tune: bool = True,
 ) -> pd.DataFrame:
     """Run classic baseline experiments."""
-    from nlp_lab.data.noise import make_noisy, class_similarity, KINDS
+    from nlp_lab.data.noise import make_noisy_labels
     
     if models is None:
         models = ["naive_bayes", "logistic_regression", "linear_svm"]
@@ -362,13 +362,10 @@ def run_classic_baselines(
         
     results = []
     
-    # Compute similarity matrix for centroid noise
-    sim_matrix = class_similarity(train_texts, train_labels, len(np.unique(train_labels)))
-    
     for rate in noise_rates:
         for seed in seeds:
             # Apply noise
-            noisy_labels, realized_rate = make_noisy(
+            noisy_labels, realized_rate = make_noisy_labels(
                 train_texts, train_labels, len(np.unique(train_labels)),
                 "paper_shuffle", rate, seed
             )

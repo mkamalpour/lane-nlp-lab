@@ -30,7 +30,7 @@ def main():
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--noise-rate", type=float, default=.2)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--dataset", choices=["sst5", "goemotions"], default="sst5")
+    parser.add_argument("--dataset", default="sst5", help="sst5, goemotions, or your own .csv/.jsonl/.parquet file")
     parser.add_argument("--max-length", type=int, default=48)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

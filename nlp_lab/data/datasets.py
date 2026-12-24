@@ -25,6 +25,7 @@ from datasets import load_dataset, DatasetDict, Dataset
 from huggingface_hub import hf_hub_download, snapshot_download
 from tqdm import tqdm
 import logging
+from .local import load_local_splits
 
 logger = logging.getLogger(__name__)
 
@@ -600,7 +601,19 @@ def download_dataset(name: str, cache_dir: Union[str, Path] = DATASETS_DIR, forc
 
 def load_dataset_splits(name: str, cache_dir: Union[str, Path] = DATASETS_DIR,
                         max_length: int = 512) -> Dict[str, pd.DataFrame]:
-    """Load all splits of a dataset."""
+    """Load all splits of a built-in dataset, or of your own file.
+
+    A path ending in .csv, .jsonl or .parquet needs `text` and `label` columns.
+    It is split per class into train/validation/test (seed 42) and its labels
+    become integers 0..n-1 in sorted order.
+    """
+    if Path(name).suffix.lower() in {".csv", ".jsonl", ".parquet"}:
+        splits, _ = load_local_splits(name, "text", "label", seed=42)
+        names = sorted(splits["train"]["label"].unique())
+        codes = {label: index for index, label in enumerate(names)}
+        for frame in splits.values():
+            frame["label"] = frame["label"].map(codes).astype(int)
+        return splits
     loader = DatasetLoader(cache_dir, max_length)
     return loader.load_dataset(name)
 

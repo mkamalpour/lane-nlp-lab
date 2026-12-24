@@ -397,48 +397,21 @@ def run_comparison_experiment(
     seeds: List[int] = None,
     models: List[str] = None,
 ) -> Dict[str, Any]:
-    """Run comparison experiment across multiple models, noise rates, seeds."""
+    """Compare classic models across noise rates and seeds."""
     from nlp_lab.models.classic import run_classic_baselines
-    from nlp_lab.data.noise import make_noisy_labels
-    
-    if noise_rates is None:
-        noise_rates = [0, 0.1, 0.2, 0.4]
-    if seeds is None:
-        seeds = [0, 1, 2]
-    if models is None:
-        models = ["naive_bayes", "logistic_regression", "linear_svm"]
-        
-    all_results = []
-    
-    for rate in noise_rates:
-        for seed in seeds:
-            # Apply noise
-            noisy_labels, realized = make_noisy_labels(
-                train_texts, train_labels, len(class_names),
-                "paper_shuffle", rate, seed
-            )
-            
-            for model_key in models:
-                model_config = config.model_config.copy()
-                model_config["model_key"] = model_key
-                model_config["tune"] = True
-                
-                # Create sub-config
-                sub_config = ExperimentConfig(
-                    **{**asdict(config), "model_config": model_config}
-                )
-                
-                clf = run_classic_baselines(
-                    train_texts, noisy_labels,
-                    val_texts, val_labels,
-                    test_texts, test_labels,
-                    models=[model_key],
-                    noise_rates=[rate],
-                    seeds=[seed],
-                    tune=True,
-                )
-                
-                # This would need refactoring - simplified for now
-                pass
-                
-    return {"metrics": {}, "history": all_results}
+
+    results = run_classic_baselines(
+        train_texts, train_labels,
+        val_texts, val_labels,
+        test_texts, test_labels,
+        models=models,
+        noise_rates=noise_rates,
+        seeds=seeds,
+    )
+    records = results.to_dict("records")
+    for step, record in enumerate(records):
+        tracker.log_metrics(
+            {k: v for k, v in record.items() if isinstance(v, (int, float))}, step=step
+        )
+    return {"metrics": results.groupby(["model_key", "noise_rate"])["test_macro_f1"].mean().to_dict(),
+            "history": records}

@@ -67,7 +67,7 @@ class CacheManager:
         # Metadata
         self.metadata_file = self.cache_dir / "cache_metadata.json"
         self.entries: Dict[str, CacheEntry] = {}
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._load_metadata()
         
         # Checksum cache for deduplication
@@ -189,8 +189,8 @@ class CacheManager:
                 created_at=datetime.now().isoformat(),
                 accessed_at=datetime.now().isoformat(),
                 tags=tags or [],
-                compressed=False,
-                compression_type="none",
+                compressed=existing_path.suffix != "",
+                compression_type=existing_path.suffix.lstrip(".") or "none",
             )
             self.entries[key] = entry
             self._save_metadata()
@@ -200,7 +200,7 @@ class CacheManager:
         if self.compression != "none":
             dst_path = self.cache_dir / "objects" / f"{checksum}.{self.compression}"
             dst_path.parent.mkdir(parents=True, exist_ok=True)
-            size, stored_checksum = self._compress_file(src_path, dst_path)
+            size, _ = self._compress_file(src_path, dst_path)
             compressed = True
             compression_type = self.compression
         else:
@@ -208,7 +208,6 @@ class CacheManager:
             dst_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src_path, dst_path)
             size = dst_path.stat().st_size
-            stored_checksum = checksum
             compressed = False
             compression_type = "none"
             
@@ -217,7 +216,7 @@ class CacheManager:
             key=key,
             path=str(dst_path),
             size_bytes=size,
-            checksum=stored_checksum,
+            checksum=checksum,
             created_at=datetime.now().isoformat(),
             accessed_at=datetime.now().isoformat(),
             tags=tags or [],
@@ -227,7 +226,7 @@ class CacheManager:
         
         with self._lock:
             self.entries[key] = entry
-            self.checksum_to_path[stored_checksum] = dst_path
+            self.checksum_to_path[checksum] = dst_path
             self._save_metadata()
             self._enforce_size_limit()
             

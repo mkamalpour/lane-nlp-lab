@@ -266,7 +266,7 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", type=str, default="sst5",
-                        choices=["sst5", "goemotions"], help="Dataset to use")
+                        help="sst5, goemotions, or your own .csv/.jsonl/.parquet file")
     parser.add_argument("--model", type=str, default="lstm_attention",
                         choices=["lstm_attention", "lstm", "rnn", "gru"],
                         help="Model type to train")
@@ -286,7 +286,7 @@ def main():
     args = parser.parse_args()
 
     if args.output is None:
-        args.output = str(RESULTS_DIR / f"lstm_attention_{args.dataset}_{args.model}_"
+        args.output = str(RESULTS_DIR / f"lstm_attention_{Path(args.dataset).stem}_{args.model}_"
                                         f"noise{args.noise_rate}_seed{args.seed}.json")
 
     run_experiment(
@@ -306,5 +306,23 @@ def main():
     )
 
 
+def _exit_without_dll_teardown():
+    """End a successful run without freeing the model or unloading DLLs.
+
+    After cuDNN LSTM training on Windows the process can die with 0xC0000409
+    during that teardown, after all results are saved.
+    """
+    import ctypes
+
+    sys.stdout.flush()
+    sys.stderr.flush()
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    kernel32.TerminateProcess(kernel32.GetCurrentProcess(), 0)
+
+
 if __name__ == "__main__":
     main()
+    if sys.platform == "win32" and torch.cuda.is_available():
+        _exit_without_dll_teardown()

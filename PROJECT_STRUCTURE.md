@@ -2,7 +2,7 @@
 
 ## Overview
 
-`nlp_lab` is a local NLP workbench built around the **LANE paper** ("Learning with Noisy Labels Using Label-Aware Margins"). It covers three assignment steps plus a separate GenSent track, all kept in separate folders so they are not mixed.
+`nlp_lab` is a local text-classification lab for built-in datasets or your own `text`/`label` files (see [README](README.md)). Its experiments are kept apart: classical and neural baselines, LSTM with attention, LANE noisy-label learning ("Learning with Noisy Labels Using Label-Aware Margins") and GenSent. The course work is split into Steps 1-3. Paths under `H:\NLP_cache` below are the original machine's; use your own Python and cache.
 
 ## Directory layout
 
@@ -35,7 +35,7 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 │   └── utils/
 │       ├── __init__.py
 │       ├── cache.py                # CacheManager (dedup xxhash, compression zstd/gzip/lz4, LRU, prefetch)
-│       └── paths.py                # CACHE_ROOT = H:/NLP_cache (overridable via NLP_CACHE_ROOT)
+│       └── paths.py                # CACHE_ROOT: NLP_CACHE_ROOT, else H:/NLP_cache, else ~/.cache/nlp_lab
 ├── scripts/                        # Command-line entry points
 │   ├── download_datasets.py        # Download/prepare datasets into cache
 │   ├── prepare_gensent_data.py     # Prepare GenSent source files (SemEval, SST)
@@ -78,7 +78,7 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 | **Step 1** — Data loading & noise | `load_dataset_splits()` (SST-5, GoEmotions, etc.), `make_noisy_labels()` (paper_shuffle, symmetric, ordinal, centroid, asymmetric, emotion_wheel) | `nlp_lab/data/datasets.py`, `nlp_lab/data/noise.py` | `docs/step1/DATASET_ANALYSIS.md` |
 | **Step 1** — Cache | Smart cache: xxhash dedup, zstd/gzip/lz4 compression, LRU eviction, prefetch, 100 GB cap. Root: `H:\NLP_cache` | `nlp_lab/utils/cache.py`, `nlp_lab/utils/paths.py` | `docs/SETUP.md` |
 | **Step 2** — LSTM + Attention | Bidirectional LSTM + attention pooling over timesteps. Classifies using attention-weighted word importance, not just final hidden state | `nlp_lab/models/neural.py` (`LSTMWithAttentionClassifier`, `model_type="lstm_attention"`), `scripts/run_lstm_attention.py` | `docs/step2/LSTM_ATTENTION_REPORT.md` |
-| **Step 3** — Reproduction | Re-run full LANE paper protocol (all noise rates, seeds, both datasets) to verify paper findings | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py` | `docs/step1/BENCHMARK_RESULTS.md` |
+| **Step 3** — LANE test | Small-scale BERT vs BERT+LANE on SST-5 and GoEmotions (not the full paper protocol) | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py` | `docs/step3/README.md` |
 | **GenSent** (separate track) | Classifier pool + genetic ensemble on SemEval 2016/2017, SST-2, SST-5 | `scripts/run_gensent.py`, `scripts/prepare_gensent_data.py` | `docs/gensent/GENSENT.md` |
 
 ## Key distinction: LSTM vs LSTM+Attention

@@ -1,24 +1,54 @@
 ﻿# NLP Lab
 
-A local NLP workbench for exploring text corpora, comparing classifiers, and reproducing sentiment and label-noise experiments.
+A local lab for **text classification** on any labelled text: sentiment, emotion, topic, spam and similar. It also searches and clusters unlabelled text. LANE (learning with noisy labels) is one experiment in the lab, next to classical models, neural models, BERT and GenSent.
 
-## Run locally
+It does not do translation, summarization, named entity recognition, question answering or text generation.
+
+## Install
 
 ```powershell
-& H:\NLP_cache\env\python.exe app.py
+pip install -e .
 ```
 
-Open `http://127.0.0.1:7860`. The app uses the prepared datasets and model caches under `H:\NLP_cache`.
+A CUDA build of PyTorch is needed for the GPU runs. The cache goes to `NLP_CACHE_ROOT` if set, else `H:\NLP_cache` if it exists, else `~/.cache/nlp_lab`.
 
-In **Dataset**, choose **Upload your own** to classify text from a CSV, JSONL, or Parquet file. In **Dataset audit**, enter the names of the text and label columns, then click **Load and audit dataset**. Each row represents one document with one class label. Provide at least two classes with three usable rows each. The app skips blank text or labels and uses the split seed to put examples of each class in training, validation, and test. Review the overlap audit before interpreting scores, especially when documents repeat across rows.
+## Use your own data
 
-Use **Classical baselines** for TF-IDF classification. Training starts with 0% added label noise. Increase it to compare robustness under noise or use the **LANE experiments** tab to compare training objectives.
+One CSV, JSONL or Parquet file, one document per row, with a `text` column and a `label` column. Give at least two classes with three usable rows each. The file is split per class into train, validation and test (seed 42).
 
-Use **Explore text** with a labeled or unlabeled CSV, JSONL, or Parquet file. Select its text column and build the index. Search ranks up to ten matching rows by TF-IDF cosine similarity. Clustering summarizes document groups with their sizes, top terms, and a representative document. Search uses word overlap, and cluster IDs are exploratory.
+```powershell
+python scripts/run_cpu_classification.py --datasets mydata.csv
+```
 
-The current workflows cover corpus search, clustering, single-label text classification, sentiment ensembles, and label-noise experiments. Named entity recognition, translation, summarization, and text generation are outside the current workflow set.
+```powershell
+python scripts/run_cpu_benchmark.py --datasets mydata.csv
+```
 
-For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#workbench).
+```powershell
+python scripts/run_lstm_attention.py --dataset mydata.csv
+```
+
+```powershell
+python scripts/run_gpu_lane_pair.py --dataset mydata.csv
+```
+
+The last command compares BERT with BERT+LANE and needs a GPU and the `bert-base-uncased` weights. Built-in datasets are used the same way, by name (for example `sst5`, `goemotions`) after `scripts/download_datasets.py`.
+
+## Workbench
+
+```powershell
+python app.py
+```
+
+Open `http://127.0.0.1:7860`. **Upload your own** loads a file and lets you name the text and label columns. **Dataset audit** reports class counts, blanks, duplicates and split overlap. **Classical baselines** and **LANE experiments** train on clean or noisy labels. **Explore text** searches (TF-IDF cosine similarity) and clusters any labelled or unlabelled file.
+
+## GenSent
+
+`scripts/run_gensent.py` takes CSV or Parquet files with `text` and ordered `label` columns. It needs the NLTK stopwords corpus:
+
+```powershell
+python -m nltk.downloader stopwords
+```
 
 ## Codebase
 

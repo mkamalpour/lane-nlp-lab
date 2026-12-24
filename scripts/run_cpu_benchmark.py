@@ -173,6 +173,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-size", type=int, default=4096, help="Use 0 for full training splits.")
     parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--datasets", nargs="+", default=["sst5", "goemotions"],
+                        help="Built-in names or your own .csv/.jsonl/.parquet files.")
     parser.add_argument("--embed-dim", type=int, default=32)
     parser.add_argument("--hidden-dim", type=int, default=32)
     parser.add_argument("--max-length", type=int, default=48)
@@ -207,7 +209,7 @@ def main():
             writer.writerow(row)
             stream.flush()
 
-        for dataset in ("sst5", "goemotions"):
+        for dataset in args.datasets:
             compare(
                 dataset, args.train_size, args.epochs, save, args.neural_models,
                 args.device, args.suite, args.seeds, args.noise_rates,

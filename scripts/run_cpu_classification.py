@@ -161,6 +161,13 @@ def run_single_experiment(args):
         return {'error': str(e), 'dataset': info['name'], 'model': model_key, 'noise_type': noise_type, 'rate': rate, 'seed': seed}
 
 
+def register_local(path):
+    """Describe a user's own file so it can run like a built-in dataset."""
+    splits = load_dataset_splits(path)
+    DEFAULT_DATASETS[path] = {'name': Path(path).stem, 'task': 'Custom', 'has_val': True,
+                              'max_samples': None, 'n_classes': int(splits['train']['label'].nunique())}
+
+
 def build_tasks(datasets, models, noise_types, noise_rates, seeds):
     """Build all task combinations."""
     tasks = []
@@ -278,7 +285,6 @@ def main():
     
     # Dataset selection
     parser.add_argument('--datasets', nargs='+', 
-                       choices=list(DEFAULT_DATASETS.keys()),
                        default=['sst5', 'goemotions'],
                        help='Datasets to run')
     
@@ -344,6 +350,8 @@ def main():
     
     # Validate datasets
     for d in args.datasets:
+        if Path(d).suffix.lower() in {'.csv', '.jsonl', '.parquet'}:
+            register_local(d)
         if d not in DEFAULT_DATASETS:
             print(f"Error: Unknown dataset '{d}'")
             return 1

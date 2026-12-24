@@ -86,7 +86,7 @@ from .experiments import (
     ExperimentTracker,
     ExperimentRunner,
     run_classic_experiment,
-    run_lane_experiment,
+    run_lane_experiment as run_tracked_lane_experiment,
     run_comparison_experiment,
 )
 
@@ -165,7 +165,7 @@ __all__ = [
     "ExperimentTracker",
     "ExperimentRunner",
     "run_classic_experiment",
-    "run_lane_experiment",
+    "run_tracked_lane_experiment",
     "run_comparison_experiment",
     # Utils
     "CacheManager",
