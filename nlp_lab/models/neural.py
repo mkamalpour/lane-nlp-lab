@@ -226,7 +226,9 @@ class AttentionPooling(nn.Module):
         if mask is not None:
             # Slice mask to match x's actual sequence length (batch max, not max_length)
             mask = mask[:, :x.size(1)]
-            weights = weights.masked_fill(mask == 0, float("-inf"))
+            # Finite minimum, not -inf: a row with no real tokens (all-zero mask)
+            # would otherwise softmax to NaN and poison training.
+            weights = weights.masked_fill(mask == 0, torch.finfo(weights.dtype).min)
             
         weights = F.softmax(weights, dim=-1).unsqueeze(-1)  # (batch, seq_len, 1)
         pooled = (x * weights).sum(dim=1)  # (batch, hidden_dim)

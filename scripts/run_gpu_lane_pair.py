@@ -1,4 +1,4 @@
-"""Compare BERT cross-entropy and LANE on matched SST-5 examples."""
+"""Compare BERT cross-entropy and LANE on matched SST-5 or GoEmotions examples."""
 import argparse
 import gc
 import json
@@ -30,6 +30,8 @@ def main():
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--noise-rate", type=float, default=.2)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--dataset", choices=["sst5", "goemotions"], default="sst5")
+    parser.add_argument("--max-length", type=int, default=48)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if min(args.train_size, args.eval_size) < 0 or min(args.epochs, args.batch_size) < 1:
@@ -39,7 +41,7 @@ def main():
     if not torch.cuda.is_available():
         parser.error("CUDA is unavailable in this PyTorch environment.")
 
-    splits = load_dataset_splits("sst5")
+    splits = load_dataset_splits(args.dataset)
     names = sorted(splits["train"].label.unique())
     mapping = {label: index for index, label in enumerate(names)}
 
@@ -64,7 +66,7 @@ def main():
             started = perf_counter()
             config = LANEConfig(
                 variant=variant, backbone="bert-base-uncased", num_classes=len(names),
-                batch_size=args.batch_size, epochs=args.epochs, max_length=48,
+                batch_size=args.batch_size, epochs=args.epochs, max_length=args.max_length,
                 seed=args.seed, device="cuda", stat_scope="historical", num_workers=0,
                 learning_rate=args.learning_rate,
                 mixed_precision=not args.fp32,

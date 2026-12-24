@@ -42,7 +42,7 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 │   ├── report_dataset_audit.py     # Generate Markdown audit for 7 prepared datasets
 │   ├── run_cpu_classification.py   # Classic ML experiments (clean + noise)
 │   ├── run_cpu_benchmark.py        # Matched classifier + LANE benchmark grid (0/20/40% noise)
-│   ├── run_gpu_lane_pair.py        # GPU BERT vs BERT+LANE paired comparison (SST-5)
+│   ├── run_gpu_lane_pair.py        # GPU BERT vs BERT+LANE paired comparison (SST-5, GoEmotions)
 │   ├── run_gensent.py              # GenSent classifier pool + genetic ensemble
 │   └── run_lstm_attention.py       # Step 2: LSTM+Attention on LANE task (new)
 ├── docs/                           # Documentation (split by step, not mixed)
@@ -53,8 +53,8 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 │   │   └── BENCHMARK_RESULTS.md    # Scoreboard: TF-IDF/neural/LANE results per dataset, seed, noise rate
 │   ├── step2/                      # Step 2: LSTM with Attention (teacher's new assignment)
 │   │   └── LSTM_ATTENTION_REPORT.md# Report for LSTM+Attention experiment
-│   ├── step3/                      # Step 3: Reproduction (placeholder — reuse step1 benchmarks)
-│   │   └── (see step1/BENCHMARK_RESULTS.md for reproduction evidence)
+│   ├── step3/                      # Step 3: small-scale LANE vs BERT test
+│   │   └── README.md               # Step 3 report
 │   └── gensent/                    # Separate track: GenSent classifier pool + genetic ensemble
 │       └── GENSENT.md              # GenSent reproduction on SemEval/SST-2/SST-5
 └── H:\NLP_cache\                   # Shared cache (not in repo, configured via NLP_CACHE_ROOT)

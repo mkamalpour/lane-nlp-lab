@@ -240,7 +240,6 @@ def run_experiment(dataset: str, noise_rate: float, noise_type: str, seed: int,
         "history": history,
         "best_val_macro_f1": best_val_f1,
         "test_metrics": test_metrics,
-        "train_texts": train_texts,
         "class_names": class_names,
     }
 

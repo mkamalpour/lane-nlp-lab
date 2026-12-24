@@ -48,4 +48,5 @@ For the CUDA workbench, use the [GPU launch and cache settings](docs/SETUP.md#wo
 - [Benchmark results](docs/step1/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
 - [Seven-dataset analysis](docs/step1/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.
 - [LSTM + Attention report](docs/step2/LSTM_ATTENTION_REPORT.md) covers the teacher's Step 2 assignment (LSTM with Attention on the same LANE task).
+- [LANE test report](docs/step3/README.md) covers Step 3: BERT against BERT with LANE, at small scale.
 - [Setup guide](docs/SETUP.md) covers the Windows environment and cache layout.

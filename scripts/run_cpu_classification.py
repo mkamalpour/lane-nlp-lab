@@ -49,7 +49,7 @@ from joblib import Parallel, delayed
 
 DEFAULT_DATASETS = {
     'sst5': {'name': 'SST-5', 'task': 'Sentiment (5-class)', 'has_val': True, 'max_samples': None, 'n_classes': 5},
-    'goemotions': {'name': 'GoEmotions', 'task': 'Emotion (28-class)', 'has_val': True, 'max_samples': 15000, 'n_classes': 28},
+    'goemotions': {'name': 'GoEmotions', 'task': 'Emotion (28-class)', 'has_val': True, 'max_samples': None, 'n_classes': 28},
     'yelp': {'name': 'Yelp Review Full', 'task': 'Rating (5-class)', 'has_val': False, 'max_samples': 10000, 'n_classes': 5},
     'yahoo': {'name': 'Yahoo Answers', 'task': 'Topic (10-class)', 'has_val': False, 'max_samples': 10000, 'n_classes': 10},
     'dbpedia': {'name': 'DBpedia', 'task': 'Ontology (14-class)', 'has_val': False, 'max_samples': 10000, 'n_classes': 14},
@@ -304,9 +304,9 @@ def main():
     
     # Quick presets
     parser.add_argument('--quick', action='store_true',
-                       help='Quick test: 2 datasets, 3 fast models, clean+20% noise, 1 seed')
+                       help='Quick test: 2 datasets, 3 fast models, clean+20%% noise, 1 seed')
     parser.add_argument('--full', action='store_true',
-                       help='Full run: 7 datasets, 10 models, 0/20% noise, 1 seed')
+                       help='Full run: 7 datasets, 10 models, 0/20%% noise, 1 seed')
     
     # Execution
     parser.add_argument('--jobs', type=int, default=-1,

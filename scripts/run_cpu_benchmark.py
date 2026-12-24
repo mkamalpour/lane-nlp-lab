@@ -28,11 +28,12 @@ METRICS = ("accuracy", "macro_f1", "weighted_f1")
 VARIANTS = ("ce", "lane", "lane_sim", "lane_alm")
 
 
-def run_neural(name, train, noisy, validation, val_y, test, test_y, classes, vocab_size, seed, epochs, device):
+def run_neural(name, train, noisy, validation, val_y, test, test_y, classes, vocab_size, seed, epochs, device,
+               embed_dim=32, hidden_dim=32):
     set_seed(seed)
     model = create_model(name, NeuralModelConfig(
         name=name, num_classes=classes, vocab_size=vocab_size, max_length=train.shape[1],
-        embed_dim=32, hidden_dim=32,
+        embed_dim=embed_dim, hidden_dim=hidden_dim,
     )).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=.002)
     loader = DataLoader(
@@ -66,7 +67,8 @@ def run_neural(name, train, noisy, validation, val_y, test, test_y, classes, voc
     return compute_classification_metrics(test_y, predict(test), list(range(classes)))
 
 
-def compare(dataset, train_size, epochs, save, neural_models, device, suite, seeds, noise_rates):
+def compare(dataset, train_size, epochs, save, neural_models, device, suite, seeds, noise_rates,
+            embed_dim=32, hidden_dim=32, max_length=48):
     splits = load_dataset_splits(dataset)
     full_train = splits["train"]
     train = full_train
@@ -94,9 +96,9 @@ def compare(dataset, train_size, epochs, save, neural_models, device, suite, see
     vocab = words.vocabulary_
 
     def encode(texts):
-        ids = np.zeros((len(texts), 48), dtype=np.int64)
+        ids = np.zeros((len(texts), max_length), dtype=np.int64)
         for i, text in enumerate(texts):
-            tokens = analyze(text)[:48]
+            tokens = analyze(text)[:max_length]
             ids[i, :len(tokens)] = [vocab.get(token, -1) + 2 for token in tokens]
         return torch.from_numpy(ids)
 
@@ -144,6 +146,7 @@ def compare(dataset, train_size, epochs, save, neural_models, device, suite, see
                 metrics = run_neural(
                     name, encoded[id(train_x)], noisy, encoded[id(val_x)], val_y,
                     encoded[id(test_x)], test_y, len(names), len(vocab) + 2, seed, epochs, device,
+                    embed_dim, hidden_dim,
                 )
                 record(name.upper(), start, metrics, token_seconds)
             if suite == "neural":
@@ -170,6 +173,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train-size", type=int, default=4096, help="Use 0 for full training splits.")
     parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--embed-dim", type=int, default=32)
+    parser.add_argument("--hidden-dim", type=int, default=32)
+    parser.add_argument("--max-length", type=int, default=48)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     suites = parser.add_mutually_exclusive_group()
     suites.add_argument("--classical-only", dest="suite", action="store_const", const="classical")
@@ -205,6 +211,7 @@ def main():
             compare(
                 dataset, args.train_size, args.epochs, save, args.neural_models,
                 args.device, args.suite, args.seeds, args.noise_rates,
+                args.embed_dim, args.hidden_dim, args.max_length,
             )
 
 
