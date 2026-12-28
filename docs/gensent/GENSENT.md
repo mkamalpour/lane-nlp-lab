@@ -6,24 +6,24 @@ The workflow compares the best validation-ranked base classifier, a weighted vot
 
 | Dataset | Local input | Paper correspondence |
 |---|---|---|
-| SemEval 4A, 4B, 4C | `H:\NLP_cache\datasets\gensent\semeval-2016-{a,b,c}.parquet` | Official 2016 test files in the 2017 release match every published aggregate class count. The official files contain IDs and labels. The preparer joins tweet text from the pinned public mirror by ID. |
+| SemEval 4A, 4B, 4C | `<cache>\datasets\gensent\semeval-2016-{a,b,c}.parquet` | Official 2016 test files in the 2017 release match every published aggregate class count. The official files contain IDs and labels. The preparer joins tweet text from the pinned public mirror by ID. |
 | SemEval 2017 English test | `semeval-2017-{a,b,c}.parquet` in the same folder | The official 2017 test sets have different counts and are available as separate inputs. |
 | SST-5 | The three existing `sst_5` Parquet files | The total is 11,855. The same five aggregate label counts appear in Table 2, but the neutral, negative, and strongly negative counts are assigned to different labels. The runner uses the cache's documented label order. |
 | SST-2 | `sst2-from-sst5.parquet` | A binary sentence-level variant made by excluding neutral SST-5 rows and collapsing both sides of the scale. It has 9,613 examples versus 9,612 in the paper. The cached GLUE SST-2 test partition has hidden labels. |
 
-The SemEval source archives, pinned mirror revision, and dataset manifest are under `H:\NLP_cache\datasets\gensent`. [Official task data](https://alt.qcri.org/semeval2017/task4/index.php?id=data-and-tools) · [Tweet text mirror](https://github.com/def-chuksy/SemEval-2017/tree/c35d120841cc6dc080f65725d2d39d99c08d5033/Data)
+The SemEval source archives, pinned mirror revision, and dataset manifest are under `<cache>\datasets\gensent` (`<cache>` is `NLP_CACHE_ROOT`). [Official task data](https://alt.qcri.org/semeval2017/task4/index.php?id=data-and-tools) · [Tweet text mirror](https://github.com/def-chuksy/SemEval-2017/tree/c35d120841cc6dc080f65725d2d39d99c08d5033/Data)
 
 The derived SST-2 cohort has 4,650 negative and 4,963 positive examples, matching the aggregate counts of the public sentence-level splits. [Public SST-2 files](https://github.com/clairett/pytorch-sentiment-classification/tree/master/data/SST2)
 
 ## Re-run locally
 
-The runner uses pandas, PyArrow, scikit-learn, SciPy, NumPy, and NLTK with its English stopwords corpus. The managed PC's Conda base environment has these installed. The input must contain `text` and ordered `label` columns. Use numeric labels for the ordinal error metrics.
+The runner uses pandas, PyArrow, scikit-learn, SciPy, NumPy, and NLTK with its English stopwords corpus. The input must contain `text` and ordered `label` columns. Use numeric labels for the ordinal error metrics.
 
 The local runs used pandas 2.2.3, PyArrow 25.0.1, scikit-learn 1.6.1, NLTK 3.9.1, SciPy 1.15.3, and NumPy 2.1.3. You can also open the prepared Parquet files in the workbench with **Upload your own**.
 
 ```powershell
-$python = 'G:\AnaConda\install\python.exe'
-$cache = 'H:\NLP_cache'
+$python = 'python'
+$cache = $env:NLP_CACHE_ROOT
 & $python scripts/prepare_gensent_data.py --datasets "$cache\datasets"
 & $python scripts/run_gensent.py --dataset semeval-2016-a `
   --input "$cache\datasets\gensent\semeval-2016-a.parquet" `
@@ -65,3 +65,5 @@ The lightweight and full runs completed on all five cohorts. The table shows hel
 | SST-5 | 35.08% | 39.07% | 38.22% | 39.01% | 62.94% |
 
 GenSent led the local full-run baselines on 4A. A baseline led on each of the other four cohorts. The 50/20/30 sensitivity run on SST-5 reached 37.81% with full GenSent versus 39.01% with the main split. The comparison used one seed.
+
+The full runs were repeated on a second machine with seed 42 and gave the same test accuracies.

@@ -1,5 +1,7 @@
 ﻿# NLP Lab setup
 
+Paths under `H:\NLP_cache` below belong to the first PC (GTX 1050 Ti). On another machine set `NLP_CACHE_ROOT` to any folder and use your own Python with a CUDA build of PyTorch. The GenSent full runs and the toxic comment study were run later on an RTX 4070 (12 GB).
+
 The Windows workbench environment at `H:\NLP_cache\env` uses Python 3.11, Gradio 5.50, and CPU PyTorch 2.15. The experiment environment at `H:\NLP_cache\env-gpu` uses PyTorch 2.5.1+cu121 and completed training on the GTX 1050 Ti with 4 GB VRAM and driver 546.17.
 
 ## Workbench
@@ -71,7 +73,7 @@ $laneResults = 'H:\NLP_cache\results'
 & $laneGpu -B scripts/run_gpu_lane_pair.py --train-size 0 --eval-size 0 --batch-size 16 --fp32 --output "$laneResults\sst5-gpu-pair-full-replay.jsonl"
 ```
 
-The neural comparison defaults to 4,096 training rows, three epochs, seeds 0–2, and 0%, 20%, and 40% requested label noise. The BERT command uses 20% requested noise and one epoch by default. Run one GPU job at a time. See the [benchmark appendix](lane/BENCHMARK_RESULTS.md) for the numerical results and exact evidence files.
+The neural comparison defaults to 4,096 training rows, three epochs, seeds 0–2, and 0%, 20%, and 40% requested label noise. The BERT command uses 20% requested noise and one epoch by default. Run one GPU job at a time. See the [benchmark appendix](step1/BENCHMARK_RESULTS.md) for the numerical results and exact evidence files.
 
 To replay the three-seed SST-5 comparison, use the same environment variables and run each pair sequentially.
 

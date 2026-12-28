@@ -1,6 +1,6 @@
 ﻿# NLP Lab
 
-A local lab for **text classification** on any labelled text: sentiment, emotion, topic, spam and similar. It also searches and clusters unlabelled text. LANE (learning with noisy labels) is one experiment in the lab, next to classical models, neural models, BERT and GenSent.
+A local lab for **text classification** on any labelled text: sentiment, emotion, topic, spam, toxic comments and similar (one label or several per text). It also searches and clusters unlabelled text. LANE (learning with noisy labels) is one experiment in the lab, next to classical models, neural models, BERT and GenSent.
 
 It does not do translation, summarization, named entity recognition, question answering or text generation.
 
@@ -50,6 +50,14 @@ Open `http://127.0.0.1:7860`. **Upload your own** loads a file and lets you name
 python -m nltk.downloader stopwords
 ```
 
+## Multilabel text (toxic comments)
+
+`scripts/run_toxic_comments.py` handles texts with several 0/1 labels. The defaults are the Jigsaw columns; see [the toxic comment guide](docs/toxic/TOXIC.md).
+
+```powershell
+python scripts/run_toxic_comments.py --data mine.csv --text-column text --labels sports politics
+```
+
 ## Codebase
 
 | Area | Where to start | What it does |
@@ -74,6 +82,7 @@ python -m nltk.downloader stopwords
 
 - [GenSent reproduction](docs/gensent/GENSENT.md) covers the cached sentiment datasets, genetic ensemble workflow, and lightweight and full run settings.
 
+- [Toxic comment classification](docs/toxic/TOXIC.md) covers the multilabel FastText/BiLSTM/attention study.
 - [Assignment report](docs/step1/REPORT.md) explains the findings and how the local study relates to the LANE paper.
 - [Benchmark results](docs/step1/BENCHMARK_RESULTS.md) contains the measured CPU and CUDA results and the historical evidence index.
 - [Seven-dataset analysis](docs/step1/DATASET_ANALYSIS.md) reports class distributions, text length, and quality for every prepared split.

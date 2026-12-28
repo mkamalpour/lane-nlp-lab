@@ -2,7 +2,7 @@
 
 ## Overview
 
-`nlp_lab` is a local text-classification lab for built-in datasets or your own `text`/`label` files (see [README](README.md)). Its experiments are kept apart: classical and neural baselines, LSTM with attention, LANE noisy-label learning ("Learning with Noisy Labels Using Label-Aware Margins") and GenSent. The course work is split into Steps 1-3. Paths under `H:\NLP_cache` below are the original machine's; use your own Python and cache.
+`nlp_lab` is a local text-classification lab for built-in datasets or your own `text`/`label` files (see [README](README.md)). Its experiments are kept apart: classical and neural baselines, LSTM with attention, LANE noisy-label learning ("Learning with Noisy Labels Using Label-Aware Margins"), GenSent and multilabel toxic comment classification. The course work is split into Steps 1-3. Paths under `H:\NLP_cache` below are the original machine's; use your own Python and cache.
 
 ## Directory layout
 
@@ -44,6 +44,7 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 │   ├── run_cpu_benchmark.py        # Matched classifier + LANE benchmark grid (0/20/40% noise)
 │   ├── run_gpu_lane_pair.py        # GPU BERT vs BERT+LANE paired comparison (SST-5, GoEmotions)
 │   ├── run_gensent.py              # GenSent classifier pool + genetic ensemble
+│   ├── run_toxic_comments.py       # Multilabel: FastText + CNN/LSTM/BiGRU/BiLSTM/attention
 │   └── run_lstm_attention.py       # Step 2: LSTM+Attention on LANE task (new)
 ├── docs/                           # Documentation (split by step, not mixed)
 │   ├── SETUP.md                    # Windows env, cache layout, replay commands
@@ -55,6 +56,7 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 │   │   └── LSTM_ATTENTION_REPORT.md# Report for LSTM+Attention experiment
 │   ├── step3/                      # Step 3: small-scale LANE vs BERT test
 │   │   └── README.md               # Step 3 report
+│   ├── toxic/TOXIC.md              # Multilabel toxic comment study
 │   └── gensent/                    # Separate track: GenSent classifier pool + genetic ensemble
 │       └── GENSENT.md              # GenSent reproduction on SemEval/SST-2/SST-5
 └── H:\NLP_cache\                   # Shared cache (not in repo, configured via NLP_CACHE_ROOT)
@@ -80,6 +82,8 @@ nlp_lab/                          # Project root (renamed from lane_lab)
 | **Step 2** — LSTM + Attention | Bidirectional LSTM + attention pooling over timesteps. Classifies using attention-weighted word importance, not just final hidden state | `nlp_lab/models/neural.py` (`LSTMWithAttentionClassifier`, `model_type="lstm_attention"`), `scripts/run_lstm_attention.py` | `docs/step2/LSTM_ATTENTION_REPORT.md` |
 | **Step 3** — LANE test | Small-scale BERT vs BERT+LANE on SST-5 and GoEmotions (not the full paper protocol) | `scripts/run_cpu_benchmark.py`, `scripts/run_gpu_lane_pair.py` | `docs/step3/README.md` |
 | **GenSent** (separate track) | Classifier pool + genetic ensemble on SemEval 2016/2017, SST-2, SST-5 | `scripts/run_gensent.py`, `scripts/prepare_gensent_data.py` | `docs/gensent/GENSENT.md` |
+
+| **Toxic comments** (separate track) | Multilabel FastText + recurrent models with attention on Jigsaw | `scripts/run_toxic_comments.py` | `docs/toxic/TOXIC.md` |
 
 ## Key distinction: LSTM vs LSTM+Attention
 
