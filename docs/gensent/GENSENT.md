@@ -67,3 +67,15 @@ The lightweight and full runs completed on all five cohorts. The table shows hel
 GenSent led the local full-run baselines on 4A. A baseline led on each of the other four cohorts. The 50/20/30 sensitivity run on SST-5 reached 37.81% with full GenSent versus 39.01% with the main split. The comparison used one seed.
 
 The full runs were repeated on a second machine with seed 42 and gave the same test accuracies.
+
+## Detailed results of the full runs
+
+Test set, %, seed 42. Each cell: best base / all 25 / GenSent.
+
+| Dataset | Accuracy | Macro F1 | Weighted F1 | Team size |
+|---|---|---|---|---:|
+| SemEval 4A | 64.82 / 65.37 / 65.90 | 61.31 / 61.74 / 61.96 | 64.54 / 65.05 / 65.42 | 10 |
+| SemEval 4B | 87.71 / 88.12 / 87.93 | 80.83 / 81.91 / 80.89 | 87.22 / 87.81 / 87.35 | 4 |
+| SemEval 4C | 63.03 / 61.82 / 62.03 | 35.97 / 38.00 / 35.71 | 61.61 / 60.88 / 60.82 | 8 |
+| SST-2 (derived) | 79.24 / 78.61 / 79.10 | 79.22 / 78.61 / 79.09 | 79.24 / 78.62 / 79.10 | 8 |
+| SST-5 | 39.07 / 38.22 / 39.01 | 36.71 / 36.96 / 37.42 | 38.31 / 37.91 / 38.61 | 7 |
